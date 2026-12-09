@@ -74,11 +74,13 @@
 
 # assumptions
 - [ ] same user can not create different accounts using the same *account detail*s
++ [ ] many different accounts with no name can exist
 
 # my notes
 + in [backend](backend.md), most of the endpoints which have overloads can be re-written
     to differantiate their implementation based on http methods. makes the api cleaner
     and more idiomatic
+    > [DEP]
     + eg, `handle_money_io`: post for withdraw, put for send, etc
     + [TODO]
 + in [backend](backend.md), `handle_money_io` has a problematic flow. determine

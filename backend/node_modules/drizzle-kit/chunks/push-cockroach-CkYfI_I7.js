@@ -1,0 +1,187 @@
+
+import { At as require_hanji, Bt as isInteractive, D as ProgressView, H as postgresSchemaWarning, I as humanLog, M as explain, N as explainJsonOutput, Vt as outputFormat, Wt as chalk, k as cockroachSchemaError, kt as highlightSQL, n as CommandOutputCliError, w as EmptyProgressView } from "./errors-CwHut8V4.js";
+import { j as interimToDDL } from "./utils-node-CmcOj8DH.js";
+import { n as extractCrdbExisting } from "./drizzle-enzEGjSW.js";
+import { t as ddlDiff } from "./diff-Cw5pPfsk.js";
+import { n as prepareFromSchemaFiles, t as fromDrizzleSchema } from "./drizzle-DucCUuM4.js";
+import { n as resolver } from "./prompts-BEsaBfRX.js";
+import { c as dropViewWarning, i as dropPrimaryKeyWarning, o as dropSchemaWarning, r as dropColumnWarning, s as dropTableWarning, u as tableNamesBeforeRenames } from "./warnings-Cxt3i0G0.js";
+import { t as prepareEntityFilter } from "./pull-utils-NZsXNPi9.js";
+import { t as Select } from "./selector-ui-D_vVjiVS.js";
+//#region src/cli/commands/push-cockroach.ts
+var import_hanji = require_hanji();
+const handle = async (filenames, verbose, credentials, filters, force, explain$1, migrations, hints) => {
+	const json = outputFormat() === "json";
+	const { prepareCockroach } = await import("./connections-DYgYFefG.js").then((n) => n.n);
+	const { introspect: cockroachPushIntrospect } = await import("./pull-cockroach-BT2sX6td.js");
+	const db = await prepareCockroach(credentials);
+	const res = await prepareFromSchemaFiles(filenames);
+	const existing = extractCrdbExisting(res.schemas, res.views, res.matViews);
+	const filter = prepareEntityFilter("cockroach", filters, existing);
+	const { schema: schemaTo, metadata, errors, warnings } = fromDrizzleSchema(res, filter);
+	if (warnings.length > 0) humanLog(warnings.map((it) => postgresSchemaWarning(it)).join("\n\n"));
+	if (errors.length > 0) throw new CommandOutputCliError("push", errors.map((it) => cockroachSchemaError(it)).join("\n"), {
+		stage: "schema",
+		dialect: "cockroach"
+	});
+	const { schema: schemaFrom } = await cockroachPushIntrospect(db, filter, json ? new EmptyProgressView() : new ProgressView("Pulling schema from database...", "Pulling schema from database..."), () => {}, migrations);
+	const { ddl: ddl1 } = interimToDDL(schemaFrom);
+	const { ddl: ddl2, errors: errors1 } = interimToDDL(schemaTo);
+	if (errors1.length > 0) throw new CommandOutputCliError("push", errors1.map((it) => cockroachSchemaError(it)).join("\n"), {
+		stage: "ddl",
+		dialect: "cockroach"
+	});
+	const { sqlStatements, statements: jsonStatements, groupedStatements } = await ddlDiff(ddl1, ddl2, resolver("schema", hints), resolver("enum", hints), resolver("sequence", hints), resolver("policy", hints), resolver("table", hints), resolver("column", hints), resolver("view", hints), resolver("index", hints), resolver("check", hints), resolver("primary_key", hints), resolver("foreign key", hints), "push", metadata);
+	if (hints.hasMissingHints()) return hints.toResponse();
+	if (sqlStatements.length === 0) {
+		if (!json) (0, import_hanji.render)(`[${chalk.blue("i")}] No changes detected`);
+		return {
+			status: "no_changes",
+			dialect: "cockroach"
+		};
+	}
+	const suggestionHints = await suggestions(db, jsonStatements, hints);
+	if (hints.hasMissingHints()) return hints.toResponse();
+	if (explain$1) {
+		if (json) return explainJsonOutput("cockroach", jsonStatements, suggestionHints);
+		const explainMessage = explain("cockroach", groupedStatements, suggestionHints);
+		if (explainMessage) humanLog(explainMessage);
+		return {
+			status: "ok",
+			dialect: "cockroach"
+		};
+	}
+	if (!force && !json && isInteractive() && suggestionHints.length > 0) {
+		const { data } = await (0, import_hanji.render)(new Select(["No, abort", "Yes, I want to execute all statements"]));
+		if (data?.index === 0) {
+			(0, import_hanji.render)(`[${chalk.red("x")}] All changes were aborted`);
+			process.exit(0);
+		}
+	}
+	const lossStatements = suggestionHints.map((x) => x.statement).filter((x) => typeof x !== "undefined");
+	for (const statement of [...lossStatements, ...sqlStatements]) {
+		if (verbose) humanLog(highlightSQL(statement));
+		await db.query(statement);
+	}
+	if (!json) (0, import_hanji.render)(`[${chalk.green("✓")}] Changes applied`);
+	return {
+		status: "ok",
+		dialect: "cockroach"
+	};
+};
+const quote = (name) => `"${name}"`;
+const quoteTable = ({ schema, name }) => {
+	return schema && schema !== "public" ? `${quote(schema)}.${quote(name)}` : quote(name);
+};
+const suggestions = async (db, jsonStatements, hints) => {
+	const useHints = outputFormat() === "json" || !isInteractive();
+	const grouped = [];
+	const { identifier, label } = tableNamesBeforeRenames({
+		schemas: jsonStatements.filter((it) => it.type === "rename_schema"),
+		tables: jsonStatements.filter((it) => it.type === "rename_table"),
+		moves: jsonStatements.filter((it) => it.type === "move_table")
+	}, quoteTable);
+	const filtered = jsonStatements.filter((it) => {
+		if (it.type === "drop_view" && it.cause) return false;
+		if (it.type === "alter_column" && it.diff.generated) return false;
+		return true;
+	});
+	for (const statement of filtered) {
+		if (statement.type === "drop_table") {
+			const id = identifier(statement.table, "dropped");
+			const entity = [statement.table.schema, statement.table.name];
+			if (hints.matchConfirm("table", entity)) continue;
+			if ((await db.query(`select 1 from ${id} limit 1`)).length > 0) {
+				if (useHints) hints.pushMissingHint({
+					type: "confirm_data_loss",
+					kind: "table",
+					entity,
+					reason: "non_empty"
+				});
+				else grouped.push({ hint: dropTableWarning(id) });
+			}
+			continue;
+		}
+		if (statement.type === "drop_view" && statement.view.materialized) {
+			const id = identifier(statement.view, "dropped");
+			const entity = [statement.view.schema, statement.view.name];
+			if (hints.matchConfirm("view", entity)) continue;
+			if ((await db.query(`select 1 from ${id} limit 1`)).length === 0) continue;
+			if (useHints) hints.pushMissingHint({
+				type: "confirm_data_loss",
+				kind: "view",
+				entity,
+				reason: "non_empty"
+			});
+			else grouped.push({ hint: dropViewWarning(id) });
+			continue;
+		}
+		if (statement.type === "drop_column") {
+			const column = statement.column;
+			const table = {
+				schema: column.schema,
+				name: column.table
+			};
+			const entity = [
+				column.schema,
+				column.table,
+				column.name
+			];
+			if (hints.matchConfirm("column", entity)) continue;
+			if ((await db.query(`select 1 from ${identifier(table, "kept")} where ${quote(column.name)} is not null limit 1`)).length === 0) continue;
+			if (useHints) hints.pushMissingHint({
+				type: "confirm_data_loss",
+				kind: "column",
+				entity,
+				reason: "non_empty"
+			});
+			else grouped.push({ hint: dropColumnWarning(quote(column.name), label(table)) });
+			continue;
+		}
+		if (statement.type === "drop_schema") {
+			const entity = [statement.name];
+			if (hints.matchConfirm("schema", entity)) continue;
+			const res = await db.query(`select count(*) as count from information_schema.tables where table_schema = '${statement.name}';`);
+			const count = Number(res[0].count);
+			if (count === 0) continue;
+			if (useHints) hints.pushMissingHint({
+				type: "confirm_data_loss",
+				kind: "schema",
+				entity,
+				reason: "non_empty"
+			});
+			else grouped.push({ hint: dropSchemaWarning(quote(statement.name), count) });
+			continue;
+		}
+		if (statement.type === "drop_pk") {
+			const schema = statement.pk.schema ?? "public";
+			const table = statement.pk.table;
+			const id = identifier({
+				schema,
+				name: table
+			}, "kept");
+			const entity = [
+				schema,
+				table,
+				statement.pk.name
+			];
+			if (hints.matchConfirm("primary_key", entity)) continue;
+			if ((await db.query(`select 1 from ${id} limit 1`)).length > 0) {
+				if (useHints) hints.pushMissingHint({
+					type: "confirm_data_loss",
+					kind: "primary_key",
+					entity,
+					reason: "non_empty"
+				});
+				else grouped.push({ hint: dropPrimaryKeyWarning(label({
+					schema,
+					name: table
+				})) });
+			}
+			continue;
+		}
+	}
+	return grouped;
+};
+//#endregion
+export { handle };

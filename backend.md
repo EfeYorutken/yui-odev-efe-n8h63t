@@ -35,10 +35,10 @@
 
 + `handle_money_io`!+u
     + [EXPECTS] amount, self_account
-    + [WOULD_LIKE] reciever_account amount
+    + [WOULD_LIKE] reciever_account
 
     + send
-        + [EXPECTS] self_account, reciever_account, amount, reciever_account_details
+        + [EXPECTS] self_account, reciever_account, amount
         + if not `can_reduce_by_amount` amount self_account
             + error_insufficient_funds
         + if not `account_exist` reciever_account and not `account_exist` self_account
@@ -103,15 +103,13 @@
     + select and return
 
 + `insert_user`
-    + [EXPECTS] user_name, passowrd, some _account details_(q6)
+    + [EXPECTS] user_name, passowrd
     + insert into users <user>
 
 + `user_exists`
-    + [EXPECTS] user_name, some _account details_(q6)
+    + [EXPECTS] user_name
     + if ${select * from users where user_name == u.user_name}.lenght != 0
         + return error_code_user_name_exists
-    + if ${select * from users where user_details == u.user_details}.lenght != 0
-        + return error_code_user_details_exists
     + return `false`
 
 + `account_exist`+u
