@@ -1,12 +1,10 @@
-enum TransactionState {
-	WAITING,
-	SUCCESSFULL,
-	FAILED
-};
+export type TransactionState = 'WAITING' | 'SUCCESSFULL' | 'FAILED';
+
+export type TransactionType = 'Deposit' | 'Withdrawl' | 'Sending';
 
 export type User = {
 
-	id? : number;
+	id : number;
 	username : string;
 	password : string;
 
@@ -14,19 +12,40 @@ export type User = {
 
 export type Account = {
 
-	id? : number;
+	id : number;
 	balance : number;
 	account_name? : string;
 	owner : number;
 
 };
 
-export type Transaction = {
+export type Sending = {
 
-	id? : number;
-	from? : number;
-	to? : number;
+	id : number;
+	from : number;
+	to : number;
 	amount : number;
 	state : TransactionState;
+	date : Date
+
+};
+
+export type Withdrawl = {
+
+	id : number;
+	account : number;
+	amount : number;
+	state : TransactionState;
+	date : Date
+
+};
+
+export type Deposit = {
+
+	id : number;
+	account : number;
+	amount : number;
+	state : TransactionState;
+	date : Date
 
 };

@@ -75,6 +75,10 @@
 # assumptions
 - [ ] same user can not create different accounts using the same *account detail*s
 + [ ] many different accounts with no name can exist
++ [ ] the 'type' of a transaction is one of the following (q)
+    + deposit
+    + sending
+    + withdrawl
 
 # my notes
 + in [backend](backend.md), most of the endpoints which have overloads can be re-written

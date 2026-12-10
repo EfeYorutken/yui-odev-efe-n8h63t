@@ -4,7 +4,7 @@ import { defineConfig } from 'drizzle-kit';
 const config = defineConfig({
 
 	schema : "./src/db/schema.ts",
-	out : "",//dont need migrations, for now
+	out : "./drizzle",
 	dialect : 'postgresql',
 	dbCredentials : {
 		url : process.env.DATABASE_URL!
