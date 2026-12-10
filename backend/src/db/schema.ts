@@ -20,7 +20,7 @@ export const users = pgTable('users', {
 //commonalities can be implemented via db inheritance
 export const accounts = pgTable('accounts', {
 	id : serial('id').primaryKey(),
-	account_name : varchar('account_name', { length : 80 }),
+	account_name : varchar('account_name', { length : 80 }).default('').notNull(),
 	balance : doublePrecision('balance').notNull().default(0),
 	owner : integer('owner').references(()=>{ return users.id })
 });

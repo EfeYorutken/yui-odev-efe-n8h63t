@@ -5,8 +5,8 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-		"run" : "node --experimental-strip-types src/index.ts",
+    "test:unit": "node ./tests/unit/*.ts",
+		"run" : "node src/index.ts",
 		"init:db" : "export DATABASE_URL=\"postgresql://postgres@localhost:5432/postgres\" && npx drizzle-kit push"
   },
   "dependencies": {

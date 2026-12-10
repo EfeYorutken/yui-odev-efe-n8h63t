@@ -60,7 +60,10 @@
 
 # questions i have
 + [ ] q1 : what are the account details
+    + nothing specic
+    + it is more so about your interpretation and how you implement it
 + [ ] q2 : what is an 'active' or 'passive' account
+    + 
 + [ ] q3 : what are these details
 + [ ] q4 : what does this mean
 + [ ] q5 : should there be a default account created along with a user

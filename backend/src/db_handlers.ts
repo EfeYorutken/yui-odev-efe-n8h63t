@@ -7,7 +7,7 @@ const db = drizzle(process.env.DATABASE_URL!);
 
 export const withdraw_money_from = async (account : number, amount : number) : Promise<void> =>{
 
-	db.insert(withdrawls)
+	await db.insert(withdrawls)
 	.values({
 		account,
 		amount : amount,
@@ -17,9 +17,20 @@ export const withdraw_money_from = async (account : number, amount : number) : P
 
 };
 
+export const deposit_money_into = async (account : number, amount : number) : Promise<void> =>{
+
+	await db.insert(deposits)
+	.values({
+		account,
+		amount : amount,
+	})
+	.catch(err => {throw new Error(`failed to insert into withdrawls ${err}`);})
+
+};
+
 export const create_user = async (username : string, password : string) : Promise<void>=>{
 
-	db.insert(users)
+	await db.insert(users)
 	.values({ username, password })
 	.catch(err => {throw new Error(`failed to create new user ${err}`)})
 
@@ -27,7 +38,7 @@ export const create_user = async (username : string, password : string) : Promis
 
 export const send_money_to = async (from : number, to : number, amount : number) : Promise<void>=>{
 
-	db.insert(sendings)
+	await db.insert(sendings)
 	.values({
 		from,
 		to,
@@ -38,13 +49,13 @@ export const send_money_to = async (from : number, to : number, amount : number)
 
 };
 
-export const can_reduce_by_amount = async (account : Account, amount : number) : Promise<boolean>=>{
+export const can_reduce_by_amount = async (account_id : number, amount : number) : Promise<boolean>=>{
 
 	return db.select()
 	.from(accounts)
-	.where( eq(accounts.id, account.id ) )
+	.where( eq(accounts.id, account_id ) )
 	.then( x => { 
-		if(x.length == 0){ throw new Error(`no account with id ${account.id} could be found (how)`) }
+		if(x.length == 0){ throw new Error(`no account with id ${account_id} could be found (how)`) }
 		return x.at(0)?.balance as number >= amount;
 	} )
 	.catch(err => { throw new Error(`selection from accounts errored ${err}`) })
@@ -59,29 +70,21 @@ export const get_account_details = async ( account_id : number ) : Promise<Accou
 	.then( (results ) => {
 		if(results.length > 1){ throw new Error(`scanning for account id ${account_id} returned multiple accounts`) }
 		if(results.length == 0){ throw new Error(`no account with id ${account_id} found`) }
-		const result = results[0];
 
-		return {
-
-			id : result.id,
-			balance : result.balance,
-			account_name : result.account_name,
-			owner : result.owner,
-
-		} as Account;
-
+		return results.at(0) as Account;
 	} )
 	.catch(err => { throw new Error(`failed to select account with id ${account_id}, ${err}`) });
 
 };
 
-export const get_user_balance = async( user_id : number ) : Promise<void>=>{
+export const get_user_balance = async( user_id : number ) : Promise<number>=>{
 
-	db.select({value : sum(accounts.balance)})
+	return db.select({value : sum(accounts.balance)})
 	.from(accounts)
 	.where(eq(accounts.owner, user_id))
 	.groupBy(accounts.owner)
 	.catch(err => { throw new Error(`error while selecting from accounts ${err}`); })
+	.then(result => { return result.length == 0 ? 0 : parseFloat(result.at(0)?.value as string) })
 
 };
 
@@ -182,22 +185,22 @@ export const user_exists = async (user_name : string) : Promise<boolean> =>{
 
 };
 
-export const account_exists = async (account : Account) : Promise<boolean>=>{
+export const account_exists = async (account_name : string) : Promise<boolean>=>{
 
-	if(account.account_name == null){ return false; }//many different accounts with no name can exist
+	if(account_name == null){ return false; }//many different accounts with no name can exist
 	return db.select({ count : count() })
 	.from(users)
-	.where(eq( accounts.account_name, account.account_name ))
+	.where(eq( accounts.account_name, account_name ))
 	.then(x => { return x.at(0)?.count != 0; })
 	.catch(err => { throw new Error(`selection from accounts errored ${err}`) });
 
 };
 
-export const create_account = async (account : Account) : Promise<number> =>{
+export const create_account = async (account_owner_id : number, account_name : string = '') : Promise<number> =>{
 
-	return db.insert(accounts).values({
-		account_name : account.account_name,
-		owner : account.owner,
+	return await db.insert(accounts).values({
+		account_name : account_name,
+		owner : account_owner_id,
 		balance : 0
 	}).returning({ id : accounts.id })
 	.then(row => {
