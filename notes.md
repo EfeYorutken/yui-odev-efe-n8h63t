@@ -1,31 +1,29 @@
 # requirements
-+ [-] create users
-+ [-] assign different users to multiple accounts
++ [+] create users
++ [+] assign different users to multiple accounts
 + [-] queries
-    + [-] money
-    + [-] account details (q1)
+    + [+] money
+    + [+] account details (q1)
     + [-] account active or not (q2)
     + [-] account activities(q7)
-    + [-] action history
-        + [-] filtering
-            + [-] date
-            + [-] range of dates
-            + [-] by money moved
+    + [+] action history
+        + [+] filtering
+            + [+] date
+            + [+] range of dates
+            + [+] by money moved
         + [-] paging
             + page1, page2 etc
         + [-] action details (q3)
 
 + [-] account operations
-    + [-] unique id per operation
-    + [-] operation state
+    + [+] unique id per operation
+    + [+] operation state
         + waiting, successfull, failed(becaues) etc
-        > how will state transition work
-    + [-] put money in
-    + [-] pull money out
-    + [-] send money
-    + [-] payment
-        + [-] does the account have enough money
-        + [-] take money out
+    + [+] put money in
+    + [+] pull money out
+    + [+] send money
+    + [+] payment
+        + implemented to the same process as 'send money'
 
 + [-] reporting
     + [-] money IO

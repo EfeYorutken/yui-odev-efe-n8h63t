@@ -7,13 +7,11 @@
 
 # public api
 + `create_user`!
-    + [EXPECTS] user_name, passowrd, some _account details_(q6)
-    + calls `user_exists` of db handler with user_name, 
+    + [EXPECTS] user_name, passowrd 
+    + calls `user_exists` of db handler with user_name
         + if `error_code`
             + if error_code_user_name_exists
                 + return error & 'user by this name exists'
-            + if error_code_user_details_exists
-                + return error & 'user with ${details} exits exists'
         + else
             + calls on `insert_user` of db handler
             + return ok

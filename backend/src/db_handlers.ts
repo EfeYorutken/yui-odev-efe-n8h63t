@@ -1,9 +1,10 @@
-import { type Deposit, type Sending, type Withdrawl, type Account, type TransactionType } from './types.ts';
+import { Deposit, Sending, Withdrawl, type Account, type TransactionType } from './types.ts';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { users, withdrawls, sendings, deposits, accounts } from './db/schema.ts';
+import { users, withdrawls, sendings, accounts, deposits } from './db/schema.ts';
 
-import { eq, count, sum, and, or, between } from 'drizzle-orm';
-const db = drizzle(process.env.DATABASE_URL!);
+import { eq, sql, count, sum, and, or, between } from 'drizzle-orm';
+
+const db = drizzle("postgresql://postgres@localhost:5432/postgres");
 
 export const withdraw_money_from = async (account : number, amount : number) : Promise<void> =>{
 
@@ -14,7 +15,6 @@ export const withdraw_money_from = async (account : number, amount : number) : P
 	})
 	.catch(err => {throw new Error(`failed to insert into withdrawls ${err}`);})
 
-
 };
 
 export const deposit_money_into = async (account : number, amount : number) : Promise<void> =>{
@@ -22,17 +22,19 @@ export const deposit_money_into = async (account : number, amount : number) : Pr
 	await db.insert(deposits)
 	.values({
 		account,
-		amount : amount,
+		amount,
 	})
 	.catch(err => {throw new Error(`failed to insert into withdrawls ${err}`);})
 
 };
 
-export const create_user = async (username : string, password : string) : Promise<void>=>{
+export const create_user = async (username : string, password : string) : Promise<number>=>{
 
-	await db.insert(users)
+	return await db.insert(users)
 	.values({ username, password })
-	.catch(err => {throw new Error(`failed to create new user ${err}`)})
+	.returning({ id : users.id })
+	.catch(err => {throw new Error(`failed to create new user ${err} => ${err.cause}`)})
+	.then(res => {return res.at(0)?.id as number});
 
 };
 
@@ -51,7 +53,7 @@ export const send_money_to = async (from : number, to : number, amount : number)
 
 export const can_reduce_by_amount = async (account_id : number, amount : number) : Promise<boolean>=>{
 
-	return db.select()
+	return await db.select()
 	.from(accounts)
 	.where( eq(accounts.id, account_id ) )
 	.then( x => { 
@@ -64,7 +66,7 @@ export const can_reduce_by_amount = async (account_id : number, amount : number)
 
 export const get_account_details = async ( account_id : number ) : Promise<Account>=>{
 
-	return db.select()
+	return await db.select()
 	.from(accounts)
 	.where( eq(accounts.id, account_id) )
 	.then( (results ) => {
@@ -89,22 +91,20 @@ export const get_user_balance = async( user_id : number ) : Promise<number>=>{
 };
 
 export const get_action_history_all = async ( user_id : number ) :
-	Promise<{ deposits : Deposit[], withdrawls : Withdrawl[], sendings : Sending[] }>=>{
-	let result =  { deposits : [] as Deposit[], withdrawls : [] as Withdrawl[], sendings : [] as Sending[] };
+	Promise<(Deposit | Withdrawl | Sending)[]>=>{
 
-	db.select().from(deposits).where(eq(deposits.account, user_id))
-	.then(res => { res.forEach(r => { result.deposits.push( r as Deposit ) }) })
-	.catch(err => { throw new Error(`failed to select from deposits ${err}`) })
+	let res : (Deposit | Withdrawl | Sending)[] = [];
 
-	db.select().from(withdrawls).where(eq(withdrawls.account, user_id))
-	.then(res => { res.forEach(r => { result.withdrawls.push(r as Withdrawl) }) })
-	.catch(err => { throw new Error(`failed to select from withdrawls ${err}`) })
+	await db.select().from(deposits).catch(err => {throw new Error(`error in deposit scanning => ${err}: ${err.cause}`)})
+	.then(r => { r.forEach(i => { res.push(i); }) });
 
-	db.select().from(sendings).where(or(eq(sendings.to, user_id), eq(sendings.from, user_id)))
-	.then(res => { res.forEach(r => { result.sendings.push(r as Sending) }) })
-	.catch(err => { throw new Error(`failed to select from sendings ${err}`) })
+	await db.select().from(withdrawls).catch(err => {throw new Error(`error in withdrawl scanning => ${err}: ${err.cause}`)})
+	.then(r => { r.forEach(i => { res.push(i); }) });
 
-	return result;
+	await db.select().from(sendings).catch(err => {throw new Error(`error in sending scanning => ${err}: ${err.cause}`)})
+	.then(r => { r.forEach(i => { res.push(i); }) });
+
+	return res;
 	};
 
 export const get_action_history_by_balance_change = 
@@ -185,14 +185,21 @@ export const user_exists = async (user_name : string) : Promise<boolean> =>{
 
 };
 
-export const account_exists = async (account_name : string) : Promise<boolean>=>{
+export const account_exists_on_user_by_id = async (user_id : number, account_id :  number) : Promise<boolean>=>{
 
-	if(account_name == null){ return false; }//many different accounts with no name can exist
-	return db.select({ count : count() })
-	.from(users)
-	.where(eq( accounts.account_name, account_name ))
-	.then(x => { return x.at(0)?.count != 0; })
-	.catch(err => { throw new Error(`selection from accounts errored ${err}`) });
+	return await db.select().from(accounts)
+	.where(and(eq(accounts.owner, user_id), eq(accounts.id, account_id)))
+	.catch(err => { throw new Error(`checking account on user errored ${err.cause}`) })
+	.then(res => res.length != 0)
+
+};
+
+export const account_exists_on_user = async (user_id : number, account_name : string | number) : Promise<boolean>=>{
+
+	return await db.select().from(accounts)
+	.where(and(eq(accounts.owner, user_id), eq(accounts.account_name, account_name)))
+	.catch(err => { throw new Error(`checking account on user errored ${err.cause}`) })
+	.then(res => res.length != 0)
 
 };
 
@@ -202,11 +209,115 @@ export const create_account = async (account_owner_id : number, account_name : s
 		account_name : account_name,
 		owner : account_owner_id,
 		balance : 0
-	}).returning({ id : accounts.id })
+	})
+	.returning({ id : accounts.id })
 	.then(row => {
 		if(row.length == 0) { throw new Error(`error in inserting account, insertion did not return an id`) }
 		else{ return row.at(0)?.id as number }
 	})
-	.catch(err => { throw new Error(`error int inserting account, ${err}`); })
+	.catch(err => {
+		throw new Error(`error in inserting account, ${err.cause}`); 
+	})
 
 };
+
+const add_to_account = async(id : number, amount : number)=>{
+	await db.update(accounts)
+	.set({ balance : sql`${accounts.balance} + ${amount}` })
+	.where(eq(accounts.id, id))
+	.catch(err => { throw new Error(err) });
+};
+
+export const resolve = async<T extends Deposit | Sending | Withdrawl>(transaction_itself : T, transaction_type : TransactionType, successfull : boolean)=>{
+
+	let table_to_update = null;
+
+	switch(transaction_type){
+
+		case 'Deposit':
+			table_to_update = deposits; 
+			break;
+		case 'Withdrawl':
+			table_to_update = withdrawls; 
+			break;
+		case 'Sending':
+			table_to_update = sendings; 
+			break;
+
+	}
+
+	await db.update(table_to_update)
+	.set({ state : successfull ? 'SUCCESSFULL' : 'FAILED' })
+	.where(eq(table_to_update.id, transaction_itself.id))
+	.catch(err => { throw new Error(`failed to update transaction state ${err} => ${err.cause}`) })
+	.then(async()=>{
+
+		if(successfull){
+
+			switch(transaction_type){
+
+				case 'Deposit':
+					await add_to_account((transaction_itself as Deposit).account, transaction_itself.amount)
+				break;
+				case 'Withdrawl':
+					await add_to_account((transaction_itself as Withdrawl).account, -transaction_itself.amount)
+				break;
+				case 'Sending':
+					await add_to_account((transaction_itself as Sending).to, transaction_itself.amount)
+				await add_to_account((transaction_itself as Sending).from, -transaction_itself.amount)
+				break;
+
+			}
+
+		}
+
+	});
+
+};
+
+const get_waiting_transaction_of_type = async<T extends Deposit | Withdrawl | Sending>(tt : TransactionType) : Promise<T[]> => {
+	let table_to_get = null;
+
+	switch(tt){
+		case 'Deposit' as TransactionType:
+			table_to_get = deposits;
+		break;
+		case 'Withdrawl'as TransactionType:
+			table_to_get = withdrawls;
+		break;
+		case 'Sending'as TransactionType:
+			table_to_get = sendings;
+		break;
+		default:
+			throw new Error('transaction type not recognised');
+	}
+
+	return await db.select().from(table_to_get).where(eq(table_to_get.state, 'WAITING'))
+	.catch(err => {
+		throw new Error(`failed to get waiting deposits => ${err} => ${err.cause}`) 
+	})
+	.then(res => {
+		return res as  T[];
+	})
+
+
+}
+
+export const get_all_waiting = async() : Promise<{ value : (Deposit | Withdrawl | Sending), type : TransactionType }[]> =>{
+
+	let result : { value : Deposit | Withdrawl | Sending, type : TransactionType }[] = [];
+
+	await get_waiting_transaction_of_type('Deposit')
+	.catch(err => { throw new Error(err) })
+	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Deposit'} ) }) } );
+
+	await get_waiting_transaction_of_type('Sending')
+	.catch(err => { throw new Error(err) })
+	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Sending'} ) }) } );
+
+	await get_waiting_transaction_of_type('Withdrawl')
+	.catch(err => { throw new Error(err) })
+	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Withdrawl'} ) }) } );
+
+	return result;
+}

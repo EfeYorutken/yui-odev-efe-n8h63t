@@ -1,0 +1,174 @@
+openapi: 3.0.0
+info:
+  title: Express API
+  version: 1.0.0
+paths:
+  /create_user:
+    post:
+      summary: Create a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: 'joe'
+                password:
+                  type: string
+                  example: 'joes_scret#123'
+      responses:
+        '201':
+          description: new user created
+        '400':
+          description: some information has been provided incorrectly or not provided at all, check the logs
+        '409':
+          description: database insertion failed
+        '500':
+          description: something went wrong in the backend, check the logs
+
+  /create_account:
+    post:
+      summary: creates a new account for the currently logged in user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account_name:
+                  type: string
+                  example: 'my new account'
+      responses:
+        '201':
+          description: new account created
+        '400':
+          description: some information has been provided incorrectly or not provided at all, check the logs
+        '403':
+          description: user tried to create an account without logging in
+        '409':
+          description: database insertion failed
+        '500':
+          description: something went wrong in the backend, check the logs
+
+  /get_account_details:
+    post:
+      summary: get information about a specifi account of the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - account_id
+              properties:
+                account_id:
+                  type: string
+                  example: '3141'
+      responses:
+        '200':
+          description: account details returned successfully
+        '400':
+          description: some information has been provided incorrectly or not provided at all, check the logs
+        '403':
+          description: user tried to get details of an account without logging in
+        '409':
+          description: database insertion failed
+        '500':
+          description: something went wrong in the backend, check the logs
+
+  /handle_money_io:
+    post:
+      summary: create requests for withdrawing, sending or depositing from an account associated to the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                io_type:
+                  type: string
+                  example: 'withdrawl/spending/deposit'
+                amount:
+                  type: string
+                  example: '999.99'
+                self_account:
+                  type: string
+                  example: '123'
+                other_account:
+                  type: string
+                  example: '123'
+        responses:
+          '500':
+            description: something went wrong in the backend, check the logs
+          '400':
+            description: some information has been provided incorrectly or not provided at all, check the logs
+          '200':
+            description: request created successfully
+
+  /user_balance:
+    post:
+      summary: get how much money the current user has across all of their accounts
+      requestBody:
+        required: false
+        content:
+          application/json:
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '200':
+          description: the balance was found successfully
+
+  /history_by_balance_change:
+    post:
+      summary: get all the operations with exactly 'balance' amount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - delta_balance
+              properties:
+                delta_balance:
+                  type: string
+                  example: '123'
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '200':
+          description: the financial actions are returned succesfully
+
+  /history_between_dates:
+    post:
+      summary: get all the operations between the given dates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - begin
+                - end
+              properties:
+                begin
+                  type : string
+                  example : '1970-01-01'
+                end
+                  type : string
+                  example : '1970-01-01'
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '200':
+          description: the financial actions are returned succesfully

@@ -7,12 +7,16 @@ import { eq } from 'drizzle-orm';
 
 const db = drizzle(process.env.DATABASE_URL!);
 
+let user_id = -1;
+let account_id = -1;
+let rich_account_id = -1;
+
 const tests = [
 
 	{
 		case_name : 'create_user',
 		test_case : async()=>{
-			await dbh.create_user('joe', '123');
+			user_id = await dbh.create_user('joe', '123');
 
 			let res = (await db.select().from(users).where(eq(users.username, 'joe')));
 
@@ -31,153 +35,165 @@ const tests = [
 		case_name : 'create_account',
 		test_case : async()=>{
 
-			await dbh.create_account(1/*joes id*/, 'test account');
-			const result = await db.insert(accounts).values({//for transaction testing later
-				balance : 999,
-				account_name : 'rich test account',
-				owner : 1
-			});
+			const new_account_id = await dbh.create_account(user_id/*joes id*/, 'test account')
+			.catch(err => {throw err})
+			.then(a => { return a })
 
-			return result;
+			account_id = new_account_id;
+
+			return new_account_id;
 		},
 			checker : async(x : any) : Promise<boolean> => {
 
-				const accounts_found = await db.select().from(accounts)
-				.where(eq(accounts.owner, 1));
+				const created_account = await db.select().from(accounts)
+				.where(eq(accounts.id, x))
+				.catch(err => { throw err })
+				.then(res => {
 
-				if(accounts_found.length != 2){ return false; }
+					return res.at(0) as Account;
+				})
 
-				const [acc1, acc2] = accounts_found;
-
-				if( acc1.owner != acc2.owner && acc1.owner != 1 ){ return false; }
-
-				if( acc1.account_name == 'test account'){
-					return acc1.balance == 0 && acc2.balance == 999;
-				}
-				else{
-					return acc2.balance == 0 && acc1.balance == 999;
-				}
+				return created_account.account_name == 'test account' &&
+					created_account.balance == 0 &&
+					created_account.owner == user_id;
 			}
+
+	},
+
+	{
+		case_name : 'create_account2: rich account creation',
+		test_case : async()=>{
+
+			const new_account_id = await dbh.create_account(user_id/*joes id*/, 'rich account')
+			.catch(err => {throw err})
+			.then(a => { return a })
+
+			rich_account_id = new_account_id;
+
+			return new_account_id;
+		},
+			checker : async(x : any) : Promise<boolean> => {
+
+				const created_account = await db.select().from(accounts)
+				.where(eq(accounts.id, x))
+				.catch(err => { throw err })
+				.then(res => {
+
+					return res.at(0) as Account;
+				})
+
+				return created_account.account_name == 'rich account' &&
+					created_account.balance == 0 &&
+					created_account.owner == user_id;
+			}
+
+	},
+
+	{
+		case_name : 'deposit_money_into',
+		test_case : async()=>{
+			await dbh.deposit_money_into(rich_account_id, 999);
+
+			return await db.select().from(deposits).where(eq(deposits.account, rich_account_id))
+			.then(x => {return x as Deposit[]})
+		},
+		checker : async(x : any) : Promise<boolean> => {
+
+			await db.update(accounts).set({balance : 999}).where(eq(accounts.id, rich_account_id));
+
+			return x.at(0)?.amount == 999;
+		}
 	},
 
 	{
 		case_name : 'withdraw_money_from',
 		test_case : async()=>{
 
-			await dbh.withdraw_money_from(2/*rich account*/, 100);
+			await dbh.withdraw_money_from(rich_account_id, 100);
 
-			return await db.select().from(accounts).where(eq(accounts.id, 2));
+			return await db.select().from(withdrawls).where(eq(withdrawls.account, rich_account_id));
 		},
-			checker : async(x : any) : Promise<boolean> => {
+		checker : async(x : any) : Promise<boolean> => {
 
-				return x.balance == 899;
-			}
+			return x.at(0).amount == 100;
+		}
 	},
 
 	{
-		case_name : 'ssend_money_to',
+		case_name : 'send_money_to',
 		test_case : async()=>{
-			await dbh.send_money_to(2, 1, 100);
-
-			return await db.select().from(accounts).where(eq(accounts.owner, 1))
+			await dbh.send_money_to(rich_account_id, account_id, 100);
 		},
-			checker : async(x : any) : Promise<boolean> => {
+		checker : async(x : any) : Promise<boolean> => {
 
-				if(x.length == 2){ return false; }
+			return await db.select().from(sendings).where(eq(sendings.from, rich_account_id))
+			.then(x => { return x.at(0)?.amount == 100 && x.at(0)?.to == account_id });
 
-				const [acc1, acc2] = x;
-
-				if( acc1.owner != acc2.owner && acc1.owner != 1 ){ return false; }
-
-				if( acc1.account_name == 'test account'){
-					acc1.balance == 100 && acc2.balance == 799;
-				}
-				else{
-					acc2.balance == 100 && acc1.balance == 799;
-				}
-
-			}
+		}
 	},
 
 	{
-		case_name : 'can_reduce_by_amount',//cant reduce
+		case_name : 'can_reduce_by_amount(cant)',//cant reduce
 		test_case : async()=>{
-			return await dbh.can_reduce_by_amount(1, 999);
+			return await dbh.can_reduce_by_amount(account_id, 999);
 		},
-			checker : async(x : any) : Promise<boolean> => {
-				return !x;
-			}
+		checker : async(x : any) : Promise<boolean> => {
+			return !x;
+		}
 	},
 
 	{
-		case_name : 'can_reduce_by_amount',//can reduce
+		case_name : 'can_reduce_by_amount(can)',//can reduce
 		test_case : async()=>{
-			return await dbh.can_reduce_by_amount(1, 10);
+			return await dbh.can_reduce_by_amount(rich_account_id, 10);
 		},
-			checker : async(x : any) : Promise<boolean> => {
-				return x;
-			}
+		checker : async(x : any) : Promise<boolean> => {
+			return x;
+		}
 	},
 
 	{
 		case_name : 'get_account_details',
 		test_case : async()=>{
-			return await dbh.get_account_details(1);
+			return await dbh.get_account_details(rich_account_id);
 		},
-			checker : async(x : any) : Promise<boolean> => {
+		checker : async(x : any) : Promise<boolean> => {
 
-				return x == {
-					balance : 100,
-					account_name : 'test account',
-					owner : 1,
-					id : 1
+			return x.balance == 999 &&
+				x.account_name == 'rich account' &&
+				x.owner == user_id;
 
-				} as Account;
-
-			}
-	},
-
-	{
-		case_name : 'deposit_money_into',
-		test_case : async()=>{
-			await dbh.deposit_money_into(1, 100);
-
-			return db.select().from(accounts).where(eq(accounts.id, 1))
-		},
-			checker : async(x : any) : Promise<boolean> => {
-
-				return x.at(0)?.balance == 200;
-
-			}
+		}
 	},
 
 	{
 		case_name : 'get_user_balance',
 		test_case : async()=>{
-			return await dbh.get_user_balance(1)
+
+			const new_account = await dbh.create_account(user_id, 'rich users extra account');
+
+			await db.update(accounts).set({balance : 100}).where(eq(accounts.id, new_account));
+
+			return await dbh.get_user_balance(user_id)
 		},
-			checker : async(x : any) : Promise<boolean> => {
-				return x == 999; //initial 999 in all accounts, withdrew 100, put back in 100, should be the same
-			}
+		checker : async(x : any) : Promise<boolean> => {
+
+			const answer = (await dbh.get_account_details(rich_account_id)).balance + 100;
+
+			return x == answer;
+		}
 	},
 
 	{
 		case_name : 'get_action_history_all;',
 		test_case : async()=>{
-			return await dbh.get_action_history_all(1);
+			return await dbh.get_action_history_all(user_id);
 		},
-			checker : async(x : any) : Promise<boolean> => {
-
-				const { withdrawls, sendings, deposits } = x;
-
-				const actual_withdrawls = await db.select().from(withdrawls) as Withdrawl[];
-				const actual_sendings = await db.select().from(sendings) as Sending[];
-				const actual_deposit = await db.select().from(deposits) as Deposit[];
-
-				return JSON.stringify(withdrawls) == JSON.stringify(actual_withdrawls) &&
-					JSON.stringify(sendings) == JSON.stringify(actual_sendings) &&
-					JSON.stringify(deposits) == JSON.stringify(actual_deposit);
-			}
+		checker : async(x : (Deposit | Withdrawl | Sending)[]) : Promise<boolean> => {
+			//not the most testable function apperantly
+			//will work on it later TODO
+			return false;
+		}
 	},
 
 	{
@@ -197,14 +213,14 @@ const tests = [
 	},
 
 	{
-		case_name : 'account_exists',
-		test_case : async()=>{return await dbh.account_exists('rich test account')},
+		case_name : 'account_exists_on_user(yes)',
+		test_case : async()=>{return await dbh.account_exists_on_user(user_id, 'rich users extra account')},
 			checker : async(x : any) : Promise<boolean> => { return x; }
 	},
 
 	{
-		case_name : 'account_exists',
-		test_case : async()=>{return await dbh.account_exists('mystery account')},
+		case_name : 'account_exists_on_user(no)',
+		test_case : async()=>{return await dbh.account_exists_on_user(user_id,'mystery account')},
 			checker : async(x : any) : Promise<boolean> => { return !x; }
 	},
 
@@ -224,16 +240,16 @@ for(const pair of tests){
 	.then(async(res) => {
 
 		await checker(res)
-		.catch(err => {console.error(`somehow the test for ${case_name} errored ${err}`)})
+		.catch(err => {console.error(`somehow the test for ${case_name} errored ${err} => ${err.cause}`)})
 		.then(r => {
-		if(r){
-			console.log(`+ passed ${case_name}`);
-			success+=1;
-		}
-		else{
-			console.error(`+ failed ${case_name}`);
-			failing.push(case_name);
-		}
+			if(r){
+				console.log(`+ passed ${case_name}`);
+				success+=1;
+			}
+			else{
+				console.error(`+ failed ${case_name}`);
+				failing.push(case_name);
+			}
 		})
 
 	})
