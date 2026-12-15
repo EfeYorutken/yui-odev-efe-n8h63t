@@ -1,8 +1,10 @@
-import { Deposit, Sending, Withdrawl, type Account, type TransactionType } from './types.ts';
+import { Deposit, Sending, type Transaction, Withdrawl, type Account, type TransactionType } from './types.ts';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { users, withdrawls, sendings, accounts, deposits } from './db/schema.ts';
 
 import { eq, sql, count, sum, and, or, between } from 'drizzle-orm';
+
+import * as helper from './db_helpers.ts';
 
 const db = drizzle("postgresql://postgres@localhost:5432/postgres");
 
@@ -194,7 +196,7 @@ export const account_exists_on_user_by_id = async (user_id : number, account_id 
 
 };
 
-export const account_exists_on_user = async (user_id : number, account_name : string | number) : Promise<boolean>=>{
+export const account_exists_on_user = async (user_id : number, account_name : string ) : Promise<boolean>=>{
 
 	return await db.select().from(accounts)
 	.where(and(eq(accounts.owner, user_id), eq(accounts.account_name, account_name)))
@@ -219,13 +221,6 @@ export const create_account = async (account_owner_id : number, account_name : s
 		throw new Error(`error in inserting account, ${err.cause}`); 
 	})
 
-};
-
-const add_to_account = async(id : number, amount : number)=>{
-	await db.update(accounts)
-	.set({ balance : sql`${accounts.balance} + ${amount}` })
-	.where(eq(accounts.id, id))
-	.catch(err => { throw new Error(err) });
 };
 
 export const resolve = async<T extends Deposit | Sending | Withdrawl>(transaction_itself : T, transaction_type : TransactionType, successfull : boolean)=>{
@@ -257,14 +252,16 @@ export const resolve = async<T extends Deposit | Sending | Withdrawl>(transactio
 			switch(transaction_type){
 
 				case 'Deposit':
-					await add_to_account((transaction_itself as Deposit).account, transaction_itself.amount)
+					await helper.add_to_account((transaction_itself as Deposit).account, transaction_itself.amount)
 				break;
+
 				case 'Withdrawl':
-					await add_to_account((transaction_itself as Withdrawl).account, -transaction_itself.amount)
+					await helper.add_to_account((transaction_itself as Withdrawl).account, -transaction_itself.amount)
 				break;
+
 				case 'Sending':
-					await add_to_account((transaction_itself as Sending).to, transaction_itself.amount)
-				await add_to_account((transaction_itself as Sending).from, -transaction_itself.amount)
+					await helper.add_to_account((transaction_itself as Sending).to, transaction_itself.amount)
+				await helper.add_to_account((transaction_itself as Sending).from, -transaction_itself.amount)
 				break;
 
 			}
@@ -275,49 +272,36 @@ export const resolve = async<T extends Deposit | Sending | Withdrawl>(transactio
 
 };
 
-const get_waiting_transaction_of_type = async<T extends Deposit | Withdrawl | Sending>(tt : TransactionType) : Promise<T[]> => {
-	let table_to_get = null;
+export const get_all_waiting = async() : Promise<Transaction[]> =>{
 
-	switch(tt){
-		case 'Deposit' as TransactionType:
-			table_to_get = deposits;
-		break;
-		case 'Withdrawl'as TransactionType:
-			table_to_get = withdrawls;
-		break;
-		case 'Sending'as TransactionType:
-			table_to_get = sendings;
-		break;
-		default:
-			throw new Error('transaction type not recognised');
-	}
+	let result : Transaction[] = [];
 
-	return await db.select().from(table_to_get).where(eq(table_to_get.state, 'WAITING'))
-	.catch(err => {
-		throw new Error(`failed to get waiting deposits => ${err} => ${err.cause}`) 
-	})
-	.then(res => {
-		return res as  T[];
-	})
+	await helper.get_waiting_transaction_of_type('Deposit')
+	.then( rows => {
 
+		rows.forEach(row => {
+			result.push({ value : row, type : 'Deposit' });
+		})
 
-}
+	} );
 
-export const get_all_waiting = async() : Promise<{ value : (Deposit | Withdrawl | Sending), type : TransactionType }[]> =>{
+	await helper.get_waiting_transaction_of_type('Sending')
+	.then( rows => {
 
-	let result : { value : Deposit | Withdrawl | Sending, type : TransactionType }[] = [];
+		rows.forEach(row => {
+			result.push({ value : row, type : 'Sending' });
+		})
 
-	await get_waiting_transaction_of_type('Deposit')
-	.catch(err => { throw new Error(err) })
-	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Deposit'} ) }) } );
+	} );
 
-	await get_waiting_transaction_of_type('Sending')
-	.catch(err => { throw new Error(err) })
-	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Sending'} ) }) } );
+	await helper.get_waiting_transaction_of_type('Withdrawl')
+	.then( rows => {
 
-	await get_waiting_transaction_of_type('Withdrawl')
-	.catch(err => { throw new Error(err) })
-	.then( R => { R.forEach(r => { result.push( {value : r, type : 'Withdrawl'} ) }) } );
+		rows.forEach(row => {
+			result.push({ value : row, type : 'Withdrawl' });
+		})
+
+	} );
 
 	return result;
 }

@@ -106,21 +106,19 @@ paths:
                 other_account:
                   type: string
                   example: '123'
-        responses:
-          '500':
-            description: something went wrong in the backend, check the logs
-          '400':
-            description: some information has been provided incorrectly or not provided at all, check the logs
-          '200':
-            description: request created successfully
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '400':
+          description: some information has been provided incorrectly or not provided at all, check the logs
+        '200':
+          description: request created successfully
 
   /user_balance:
     post:
       summary: get how much money the current user has across all of their accounts
       requestBody:
         required: false
-        content:
-          application/json:
       responses:
         '500':
           description: something went wrong in the backend, check the logs
@@ -161,12 +159,12 @@ paths:
                 - begin
                 - end
               properties:
-                begin
-                  type : string
-                  example : '1970-01-01'
-                end
-                  type : string
-                  example : '1970-01-01'
+                begin:
+                  type: string
+                  example: '1970-01-01'
+                end:
+                  type: string
+                  example: '1970-01-01'
       responses:
         '500':
           description: something went wrong in the backend, check the logs

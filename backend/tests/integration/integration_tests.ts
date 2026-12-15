@@ -1,81 +1,99 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+const default_config : any = {
+	method : 'POST',
+	headers : {
+		'Content-Type' : 'application/json'
+	}
 
-import { eq, sql, count, sum, and, or, between } from 'drizzle-orm';
-const db = drizzle(process.env.DATABASE_URL!);
-const N = parseInt(process.env.N!);
+};
+
+const request = async(endpoint : string, payload : Object, config : any  = default_config)=>{
+	config.body = JSON.stringify(payload);
+	return await fetch('http://localhost:3141' + endpoint, config);
+};
+
+let faileds : string[] = [];
+
+const basic = async()=>{
+
+	await request('/create_user', { username : 'joe', password : 'pass123' });
+
+	await request('/create_account', {account_name : 'first account'});
+
+	await request('/handle_money_io', {
+		io_type : 'deposit',
+		amount : '999',
+		self_account : '1'
+	});
+
+	const result =  await new Promise( resolve => {
+		return setTimeout(async()=>{
+			const res = await (await request('/user_balance', {})).text();
+
+			resolve(res);
+		}, 1000)
+	} );
+
+	const passes =  result == `your total balance is 999`;
+
+	console.log(result);
+
+	return passes;
+};
+
+const send_between_accounts = async()=>{
+
+	await request('/create_user', { username : 'joe', password : 'pass123' });
+
+	let first_account_id = await (await request('/create_account', {account_name : 'first account'})).text();
+
+	first_account_id = first_account_id.split('id')[1].split(' ')[0];
+
+	let second_account_id = await (await request('/create_account', {account_name : 'second account'})).text();
+
+	second_account_id = second_account_id.split('id')[1].split(' ')[0];
+
+	//deposit money to the first account
+	await request('/handle_money_io', {
+		io_type : 'deposit',
+		amount : '999',
+		self_account : '1'
+	});
+
+	//send money from the first account to the second one
+	await request('/handle_money_io', {
+		io_type : 'sending',
+		amount : '100',
+		self_account : first_account_id,
+		other_account : second_account_id
+	});
+
+	const balance_of_first = await (await request('/get_account_details', {account_id : first_account_id})).text()
+	const balance_of_second = await (await request('/get_account_details', {account_id : second_account_id})).text()
+
+	console.log(balance_of_first);
+
+};
+
+const tests = [
+
+	basic,
+	send_between_accounts
+
+];
 
 /*
- *
- * SCENARIO
- * --------
- *  there are N people, each of which have N accounts. initially they create accounts
- *  and deposit N * (N-1) units of currency into their accounts, at which point there will
- *  be some units of money in the system. for N itterations, each person will circle
- *  1/Nth of their money amongst their own accounts and send 1/Nth of the money in
- *  each of their acconts to each others accounts: P1 will send money from his accont
- *  A1 to P2s accounts A2, A3.. and will repeat the process with the rest of their
- *  accounts, so on and so forth.
- *
- *  at the end, the total amount of money in the system should be the same as the
- *  initial amount, prooving the protection of data
- *
- */
+for(const test of tests){
 
-let people = [];
-let total_money_in_the_system = 0;
+	const passes = test()
+	.catch(err => { console.error(`[HOW] error occured ${err}`); return false; })
+	.then(res => {
 
-for(let i = 0; i < N; i++){
+		if(res as boolean){ console.log(`+ PASSED`); }
+		else{{ console.log(`+ FAILED`); }}
 
-	const itteration = async()=>{
-
-		//user creation
-		await fetch('http://localhost:3141/create_user', {
-
-			method : 'POST',
-			 headers : {
-			'content-type': 'application/json;charset=UTF-8',
-		},
-
-		body : JSON.stringify({
-			username : `user #${i}`,
-			password : `123`
-		})
-
-		});
-
-		//account creation
-		for(let j = 0; j < N; j++){
-			await fetch('http://localhost:3141/create_account', {
-
-				method : 'POST',
-				headers : {
-					'content-type': 'application/json;charset=UTF-8',
-				},
-
-				body : JSON.stringify({
-					account_name : `Person ${i} - account ${j}`
-				})
-
-			});
-		}
-
-		//deposing
-		for(let j = 0; j < N; j++){
-			await fetch('http://localhost:3141/handle_money_io', {
-
-				method : 'POST',
-				headers : {
-					'content-type': 'application/json;charset=UTF-8',
-				},
-
-				body : JSON.stringify({
-					io_type : 'deposit',
-					amount : (N-1) * N,
-				})
-
-			});
-		}
-
-	};
+	});
 
 }
+*/
+
+basic();

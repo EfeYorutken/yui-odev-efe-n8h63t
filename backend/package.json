@@ -6,10 +6,10 @@
   "main": "index.js",
   "scripts": {
     "test:unit": "node ./tests/unit/*.ts",
-    "test:integ": "export N=3 && node ./tests/integration/*.ts",
+    "test:integration": "node ./tests/integration/*.ts",
     "run": "node src/index.ts",
     "init:db": "export DATABASE_URL=\"postgresql://postgres@localhost:5432/postgres\" && npx drizzle-kit push",
-		"reset:db": "psql \"$DATABASE_URL\" -c \"TRUNCATE TABLE accounts, users RESTART IDENTITY CASCADE;\""
+		"reset:db": "psql \"$DATABASE_URL\" -U postgres -c \"TRUNCATE TABLE accounts, users RESTART IDENTITY CASCADE;\""
   },
   "dependencies": {
     "@types/express": "^5.0.6",

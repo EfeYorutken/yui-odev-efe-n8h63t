@@ -5,11 +5,9 @@ import express, { type Request, type Response} from 'express';
 import { Deposit, Sending, Withdrawl, type TransactionType } from './types.ts';
 
 import { absolutePath } from "swagger-ui-dist";
-import swaggerJsdoc  from 'swagger-jsdoc';
 
 import * as dbh from './db_handlers.ts';
 import { type User } from './types.ts';
-import { deposits } from './db/schema.ts';
 
 const app = express();
 const port = 3141;
@@ -76,7 +74,8 @@ const unauthenticated_request = (res : Response)=>{
 
 app.post('/create_user', async(req : Request, res : Response)=>{
 
-	const { username : username, password : password } = req.body;
+	const username = req.body.username;
+	const password = req.body.password;
 
 	broken_payload(req,res, username, password);
 
@@ -210,7 +209,7 @@ app.post('/handle_money_io', async(req : Request, res : Response)=>{
 
 });
 
-app.post('/user_balance', async(req : Request, res : Response)=>{
+app.post('/user_balance', async(_ : Request, res : Response)=>{
 
 	unauthenticated_request(res);
 
@@ -261,6 +260,8 @@ app.listen(port, async()=> {
 const waitings : { value : (Deposit | Withdrawl | Sending), type : TransactionType }[] = await dbh.get_all_waiting()
 		.catch((err : Error) => { console.error(`error in collecting the waiting values ${err} => ${err.cause}`); return []; })
 		.then(r => r);
+
+		if(waitings!.length > 0){ console.log('processing transactions'); }
 
 		for(const { value, type } of waitings!){
 
