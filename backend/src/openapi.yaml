@@ -170,3 +170,24 @@ paths:
           description: something went wrong in the backend, check the logs
         '200':
           description: the financial actions are returned succesfully
+
+  /get_action_history_of_type:
+    post:
+      summary: get all the financial operations of the given type belonging to the current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - transaction_type
+              properties:
+                transaction_type:
+                  type: string
+                  example: 'Deposit/Withdrawl/Sending'
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '200':
+          description: the financial actions are returned succesfully
