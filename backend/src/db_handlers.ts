@@ -97,30 +97,6 @@ export const get_user_balance = async( user_id : number ) : Promise<number>=>{
 
 };
 
-//probably will remove after making sure it is not needed
-export const get_action_history_all = async ( user_id : number ) :
-	Promise<AllTransactionsUnion[]>=>{
-
-	let res : (AllTransactionsUnion)[] = [];
-
-	await select_deposits()
-	.where(is_user_deposit(user_id))
-	.catch(err => {throw new Error(`error in deposit scanning => ${err}: ${err.cause}`)})
-	.then(r => { r.forEach(i => { res.push(i); }) });
-
-	await select_withdrawls()
-	.where(is_user_withdrawl(user_id))
-	.catch(err => {throw new Error(`error in withdrawl scanning => ${err}: ${err.cause}`)})
-	.then(r => { r.forEach(i => { res.push(i); }) });
-
-	await select_sendings()
-	.where(is_user_sending(user_id))
-	.catch(err => {throw new Error(`error in sending scanning => ${err}: ${err.cause}`)})
-	.then(r => { r.forEach(i => { res.push(i); }) });
-
-	return res;
-	};
-
 export const get_action_history_by_balance_change = 
 async ( user_id : number, delta_bal : number ) : Promise<Transaction[]> =>{
 	let result : Transaction[] = [];

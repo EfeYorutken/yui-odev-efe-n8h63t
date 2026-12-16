@@ -75,9 +75,22 @@ Uygulama Docker üzerinden `/backend/` klasöründe aşağıdaki komut çalışt
 # Veritabanı Dizaynı
 ![database schema](./database_schema.png)
 
+# Testler
+## Unit testler
+Unit testler tamamen bir LLM tarafından oluşturulmuştur. Test caseler `backend/tests/unit/test_cases.md` dosyasında, ingilizce bir şekilde anlatılmaktadır ve Agent'a `backend/tests/unit/test_case_formation_for_llms.md` dosyasını okuyup içerdiği komutları yerine getirmesi söylenerek oluşturulmuştur.
+
+### Agent ve Prompt
+
++ Agent : Opencode, versiyon 1.18.35
++ LLM : BigPickle, Opencode
+
++ Agent'a verilen prompt
+```text
+read and execute on the instructions listed in the file `~/home/projects/yui-odev-efe-n8h63t/backend/tests/unit/test_case_formation_for_llms.md`
+```
+
 # İleride İmplemente Edilecekler
 + Concurrency control
-+ Temiz kod ve yorumlar
 + Entegrasyon testleri
 + Eksik özellik implementasyonları
 + Stres testleri
