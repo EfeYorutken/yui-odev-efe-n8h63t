@@ -377,6 +377,49 @@ const tests: TestCase[] = [
 			);
 		},
 	},
+	{
+		name: 'create_account2',
+		run: async () => {
+			await createUser('joe', 'joe');
+			const id = await dbh.create_account(1);
+			const rows = await db.select().from(accounts);
+			assert.equal(id, 1);
+			assert.equal(rows.length, 1);
+			assert.deepEqual(
+				{ id: rows[0]!.id, balance: rows[0]!.balance, account_name: rows[0]!.account_name, owner: rows[0]!.owner },
+				{ id: 1, balance: 0, account_name: '', owner: 1 },
+			);
+		},
+	},
+	{
+		name: 'get_action_history_between_date',
+		run: async () => {
+			await createUser('joe', 'joe');
+			await createAccount(1, 999);
+			await createAccount(1, 999);
+
+			await db.insert(sendings).values([
+				{ from: 1, to: 2, amount: 1, date: new Date('1970-01-01') },
+				{ from: 1, to: 2, amount: 2, date: new Date('1970-01-01') },
+				{ from: 1, to: 2, amount: 3, date: new Date('2016-03-14') },
+			]);
+			await db.insert(deposits).values([
+				{ account: 1, amount: 1, date: new Date('2016-03-14') },
+				{ account: 1, amount: 2, date: new Date('1970-01-01') },
+			]);
+			await db.insert(withdrawls).values([
+				{ account: 1, amount: 1, date: new Date('2016-03-14') },
+				{ account: 1, amount: 2, date: new Date('1970-01-01') },
+			]);
+
+			const result = await dbh.get_action_history_between_date(1, new Date('1970-01-01'), new Date('1970-12-30'));
+			assert.equal(result.length, 4);
+			for (const r of result) {
+				const d = (r.value as any).date as Date;
+				assert.equal(d.getUTCFullYear(), 1970);
+			}
+		},
+	},
 ];
 
 let failed = 0;

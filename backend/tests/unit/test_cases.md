@@ -748,3 +748,79 @@
                 + balance : 0
                 + account_name : ''
                 + owner : 1
+
++ create_account
+    + setup
+        + create an entry in the table 'users' with the following fields
+            + username : joe
+            + password : joe
+    + test execution
+        + call the function 'create_account' with the following parameters
+            + account_owner_id : 1
+    + test
+        + query the 'accounts' table
+            + CHECK : there should be 1 entry
+            + the entry should have the following fields
+                + id : 1
+                + balance : 0
+                + account_name : ''
+                + owner : 1
+
++ get_action_history_between_date
+    + setup
+        + create an entry in the table 'users' with the following fields
+            + username : joe
+            + password : joe
+        + create an entry in the table 'accounts' with the following fields
+            + owner : 1
+            + balance : 999
+        + create an entry in the table 'accounts' with the following fields
+            + owner : 1
+            + balance : 999
+        + create an entry in the table 'sendings' with the following fields
+            + from : 1
+            + to : 2
+            + amount : 1
+            + date : 1970-01-01
+
+        + create an entry in the table 'sendings' with the following fields
+            + from : 1
+            + to : 2
+            + amount : 2
+            + date : 1970-01-01
+
+        + create an entry in the table 'sendings' with the following fields
+            + from : 1
+            + to : 2
+            + amount : 3
+            + date : 2016-14-03
+
+        + create an entry in the table 'deposits' with the following fields
+            + account : 1
+            + amount : 1
+            + date : 2016-14-03
+
+        + create an entry in the table 'deposits' with the following fields
+            + account : 1
+            + amount : 2
+            + date : 1970-01-01
+
+        + create an entry in the table 'withdrawls' with the following fields
+            + account : 1
+            + amount : 1
+            + date : 2016-14-03
+
+        + create an entry in the table 'withdrawls' with the following fields
+            + account : 1
+            + amount : 2
+            + date : 1970-01-01
+
+    + test execution
+        + call the 'get_action_history_between_date' function with the following parameters
+            + user_id : 1
+            + begin : 1970-01-01
+            + end : 1970-12-30
+        + store the result temporaryly
+    + test
+        + CHECK : the result should have 3 element
+        + CHECK : all the elements should have the field 'date' set to a date within the year 1970
