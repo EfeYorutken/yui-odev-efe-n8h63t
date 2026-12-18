@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { eq, count, sum, and, between } from 'drizzle-orm';
+import { eq, count, sum, and, between, ne } from 'drizzle-orm';
 
 import { is_user_deposit, is_user_withdrawl, is_user_sending } from './db_helpers.ts';
 import { select_deposits, select_sendings, select_withdrawls } from './db_helpers.ts';
@@ -322,3 +322,75 @@ export const get_all_waiting = async() : Promise<Transaction[]> =>{
 
 	return result;
 }
+
+export const get_operation_success_statistics = async(user_id : number) :
+	Promise<{ withdrawl : number[], sending : number[], deposit : number[] }>=>{
+	let result = { withdrawl : [] as number[], sending : [] as number[], deposit : [] as number[] };
+
+	result.withdrawl = await Promise.all([
+  db.$count(withdrawls, and(eq(withdrawls.state, "SUCCESSFULL"), is_user_withdrawl(user_id))),
+  db.$count(withdrawls, and(eq(withdrawls.state, "FAILED"), is_user_withdrawl(user_id))),
+]);
+
+	result.sending = await Promise.all([
+  db.$count(sendings, and(eq(sendings.state, "SUCCESSFULL"), is_user_sending(user_id))),
+  db.$count(sendings, and(eq(sendings.state, "FAILED"), is_user_sending(user_id))),
+]);
+
+	result.deposit = await Promise.all([
+  db.$count(deposits, and(eq(deposits.state, "SUCCESSFULL"), is_user_deposit(user_id))),
+  db.$count(deposits, and(eq(deposits.state, "FAILED"), is_user_deposit(user_id))),
+]);
+
+	return result;
+};
+
+export const get_money_io = async(user_id : number, time_frame : 'monthly' | 'daily' | 'weekly')
+: Promise< { in : number, out : number } >=>{
+
+	const today : Date = new Date(Date.now());
+	const today_epoch = today.getMilliseconds();
+
+	let result = { in : 0, out : 0 };
+
+	let begin = today;
+
+	switch(time_frame){
+		case 'monthly':
+			begin = new Date(today_epoch - 30 * 24 * 60 * 60 * 1000);
+		case 'daily':
+			begin = new Date(today_epoch - 24 * 60 * 60 * 1000);
+		case 'weekly':
+			begin = new Date(today_epoch - 7 * 24 * 60 * 60 * 1000);
+	}
+
+	const date_in_range = (date)=>{return between(date, today, begin);}
+
+	result.in = (
+		await db
+		.select({ amount: deposits.amount })
+		.from(deposits)
+		.where(and(is_user_deposit(user_id), date_in_range(deposits.date)))
+		.unionAll(
+			db
+			.select({ amount: sendings.amount })
+			.from(sendings)
+			.where(and(eq(sendings.to, user_id), date_in_range(sendings.date))),
+		) as { amount: number }[]
+	).reduce((sum, row) => sum + Number(row.amount), 0);
+
+	result.out = (
+		await db
+		.select({ amount: withdrawls.amount })
+		.from(withdrawls)
+		.where(and(is_user_withdrawl(user_id), date_in_range(withdrawls.date)))
+		.unionAll(
+			db
+			.select({ amount: sendings.amount })
+			.from(sendings)
+			.where(and(eq(sendings.from, user_id), date_in_range(sendings.date))),
+		) as { amount: number }[]
+	).reduce((sum, row) => sum + Number(row.amount), 0);
+
+	return result;
+};

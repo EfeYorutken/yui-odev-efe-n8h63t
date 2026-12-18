@@ -1,35 +1,35 @@
 # requirements
-+ [+] create users
-+ [+] assign different users to multiple accounts
++ [x] create users
++ [x] assign different users to multiple accounts
 + [-] queries
-    + [+] money
-    + [+] account details (q1)
+    + [x] money
+    + [x] account details (q1)
     + [-] account active or not (q2)
     + [-] account activities(q7)
-    + [+] action history
-        + [+] filtering
-            + [+] date
-            + [+] range of dates
-            + [+] by money moved
+    + [x] action history
+        + [x] filtering
+            + [x] date
+            + [x] range of dates
+            + [x] by money moved
         + [-] paging
             + page1, page2 etc
         + [-] action details (q3)
 
-+ [-] account operations
-    + [+] unique id per operation
-    + [+] operation state
++ [x] account operations
+    + [x] unique id per operation
+    + [x] operation state
         + waiting, successfull, failed(becaues) etc
-    + [+] put money in
-    + [+] pull money out
-    + [+] send money
-    + [+] payment
+    + [x] put money in
+    + [x] pull money out
+    + [x] send money
+    + [x] payment
         + implemented to the same process as 'send money'
 
 + [-] reporting
-    + [-] money IO
-        + [-] monthly, weekly, daily
+    + [x] money IO
+        + [x] monthly, weekly, daily
     + [-] financial behavior (q4)
-    + [-] statistics on successfull/unsuccessful actions
+    + [x] statistics on successfull/unsuccessful actions
 
 ## techstack
 + [ ] backend

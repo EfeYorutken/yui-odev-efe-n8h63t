@@ -194,7 +194,7 @@ app.post('/get_action_history_of_type', async(req : Request, res : Response)=>{
 	.catch((err : Error)=>{
 		server_error(res, `failed to get action history of type ${transaction_type} => ${err}`)
 	})
-	.then((transactions : Deposit[] | Account[] | Sending[])=>{//not sure why erroring here
+	.then((transactions )=>{//not sure why erroring here
 		res.status(200).send( JSON.stringify(transactions) );//will investigate [TODO]
 	});
 
@@ -300,11 +300,40 @@ app.post('/history_between_dates', async(req : Request, res : Response)=>{
 
 	const {begin, end} = req.body;
 
+	broken_payload(req, res, begin, end);
+
 	await dbh.get_action_history_between_date(user!.id, new Date(begin), new Date(end))
 	.catch(err => { server_error(res, `failed to get operations between ${begin} and ${end} due to ${err}`) })
 	.then((r)=>{
 		res.status(200).send(`all operations between ${begin} and ${end}\n${JSON.stringify(r)}`);
 	});
+
+});
+
+app.post('/report', async(req : Request, res : Response)=> {
+
+	unauthenticated_request(res);
+
+	const { type_of_report } = req.body;
+
+	broken_payload(req, res, type_of_report);
+
+	if(type_of_report == 'statistics'){
+		const result = await dbh.get_operation_success_statistics(user!.id)
+		.catch(err => { server_error(res, `failed to get the reports => ${err}`) })
+		.then(res => res);
+		//the result maps from the type of the transaction to an array of [successfull_transactions, failed_transactions]
+		res.status(200).send(JSON.stringify(result));
+	}
+	else if(['monthly', 'weekly', 'daily',].includes(type_of_report)){
+		const results = await dbh.get_money_io(user!.id, type_of_report)
+		.catch(err => { server_error(res, `failed to get report of type ${type_of_report} => ${err}`) })
+		.then(x => x);
+		res.status(200).send(JSON.stringify(results));
+	}
+	else{
+		client_error(res, `user asked for report in the time frame ${type_of_report} which does not exist`)
+	}
 
 });
 

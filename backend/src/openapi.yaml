@@ -178,14 +178,27 @@ paths:
         required: true
         content:
           application/json:
+      responses:
+        '500':
+          description: something went wrong in the backend, check the logs
+        '200':
+          description: the financial actions are returned succesfully
+
+  /report:
+    post:
+      summary: get a financial report, either in the form of successfull vs failed transactions or the amoun of money going in and out within a time frame
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema:
               type: object
               required:
-                - transaction_type
+                - type_of_report
               properties:
-                transaction_type:
+                 type_of_report
                   type: string
-                  example: 'Deposit/Withdrawl/Sending'
+                  example: 'statistics/monthly/weekly/daily'
       responses:
         '500':
           description: something went wrong in the backend, check the logs
