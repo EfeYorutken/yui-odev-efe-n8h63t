@@ -11,3 +11,4 @@
         + if there is a function without a test case and the user has confirmed the addition of the unit tests for this function, you may add them into the `unit_tests_db_handlers_by_llm.ts`
 + under no circumstances modifie the contents of any files apart from the ones listed below
     + `unit_tests_db_handlers_by_llm.ts`
++ ignore the linest that start with the substring //

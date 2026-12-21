@@ -824,3 +824,199 @@
     + test
         + CHECK : the result should have 3 element
         + CHECK : all the elements should have the field 'date' set to a date within the year 1970
+
++ get_operation_success_statistics
+    + setup
+        + create an entry in the table 'users' with the following fields
+            + username : joe
+            + password : joe
+        + creat an entry in the table 'accounts' with the following parameters
+            + owner : 1
+            + balance : 999
+        + creat an entry in the table 'accounts' with the following parameters
+            + owner : 1
+            + balance : 888
+
+        + create an entry in the table 'withdraws' with the following parameters
+            + withdrawl1
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+            + withdrawl2
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+            + withdrawl3
+                + account : 1
+                + amount : 1
+                + state : FAILED
+            + withdrawl4
+                + account : 1
+                + amount : 1
+                + state : FAILED
+
+        + create an entry in the table 'deposits' with the following parameters
+            + deposit1
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+            + deposit2
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+            + deposit3
+                + account : 1
+                + amount : 1
+                + state : FAILED
+            + deposit4
+                + account : 1
+                + amount : 1
+                + state : FAILED
+
+        + create an entry in the table 'sendings' with the following parameters
+            + sending1
+                + from : 1
+                + to : 2
+                + amount : 1
+                + state : SUCCESSFULL
+            + sending2
+                + from : 1
+                + to : 2
+                + amount : 1
+                + state : SUCCESSFULL
+            + sending3
+                + from : 1
+                + to : 2
+                + amount : 1
+                + state : SUCCESSFULL
+            + sending4
+                + from : 1
+                + to : 2
+                + amount : 1
+                + state : SUCCESSFULL
+
+    + test execution
+        + call the 'get_operation_success_statistics' function with the following parameters
+            + user_id : 1
+        + store the value temporaryly
+    + test
+        + TEST : each field in the returned value should be assingned to a list of numbers with lenght 2
+        + TEST : the lists assigned to the fields of the retrun value should have no value other than 2
+
++ get_money_io
+    + setup
+        + create an entry in the table 'users' with the following parameters
+            + username : joe
+            + password : joe
+        + create an entry in the table 'users' with the following parameters
+            + username : jane
+            + password : jane
+        + create an entry in the table 'accounts' with the following parameters
+            + balance : 0
+            + account_name? : 'joes account'
+            + owner : 1
+            + balance : 0
+            + account_name? : 'janes account'
+            + owner : 2
+
+        + create an entry in the table 'withdraws' with the following parameters
+            + withdrawl1
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one month before today
+            + withdrawl2
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one week before today
+            + withdrawl3
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one day before today
+            + withdrawl4
+                + account : 1
+                + amount : 1
+                + state : FAILED
+                + date : one day before today
+
+        + create an entry in the table 'deposits' with the following parameters
+            + deposit1
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one month before today
+            + deposit2
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one week before today
+            + deposit3
+                + account : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one day before today
+            + deposit4
+                + account : 1
+                + amount : 1
+                + state : FAILED
+                + date : one day before today
+
+        + create an entry in the table 'sendings' with the following parameters
+            + sending1
+                + from : 2
+                + to : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one month before today
+            + sending2
+                + from : 2
+                + to : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one week before today
+            + sending3
+                + from : 2
+                + to : 1
+                + amount : 1
+                + state : SUCCESSFULL
+                + date : one day before today
+            + sending4
+                + from : 2
+                + to : 1
+                + amount : 1
+                + state : FAILED
+                + date : one day before today
+
+    + test execution
+        + call the 'get_money_io' function with the following parameters and store the result temporaryly
+            + user_id : 1
+            + time_frame : daily
+        + call the 'get_money_io' function with the following parameters and store the result temporaryly
+            + user_id : 1
+            + time_frame : monthly
+        + call the 'get_money_io' function with the following parameters and store the result temporaryly
+            + user_id : 1
+            + time_frame : weekly
+
+    + test
+        + CHECK : for the function call with time_frame : daily
+            //should be 2 because once for deposit and once for sending
+            + the result should have the field 'in' set to 2
+            //becuaes of the withdrawl
+            + the result should have the field 'out' set to 1
+
+        + CHECK : for the function call with time_frame : weekly
+            //2 times because of the daily, 2 because of the weekly
+            + the result should have the field 'in' equal to 4
+            //once from daily, once from weekly
+            + the result should have the field 'out' equal to 2
+
+        + CHECK : for the function call with time_frame : monthly
+            //2 times becuase of the daily, 2 times because of the weekly
+            //2 times because of the montly
+            + the result should have the field 'in' equal to 6
+            //1 time because of the daily, 1 time because of the weekly
+            //1 time because of the monthly
+            + the result should have the field 'out' equal to 3

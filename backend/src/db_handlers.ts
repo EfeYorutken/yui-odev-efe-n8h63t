@@ -349,7 +349,7 @@ export const get_money_io = async(user_id : number, time_frame : 'monthly' | 'da
 : Promise< { in : number, out : number } >=>{
 
 	const today : Date = new Date(Date.now());
-	const today_epoch = today.getMilliseconds();
+	const today_epoch = today.getTime();
 
 	let result = { in : 0, out : 0 };
 
@@ -358,24 +358,32 @@ export const get_money_io = async(user_id : number, time_frame : 'monthly' | 'da
 	switch(time_frame){
 		case 'monthly':
 			begin = new Date(today_epoch - 30 * 24 * 60 * 60 * 1000);
+		break;
 		case 'daily':
 			begin = new Date(today_epoch - 24 * 60 * 60 * 1000);
+		break;
 		case 'weekly':
 			begin = new Date(today_epoch - 7 * 24 * 60 * 60 * 1000);
+		break;
 	}
 
-	const date_in_range = (date)=>{return between(date, today, begin);}
+	const date_in_range = (date : any)=>{return between(date, begin, today);}
+	const transaction_successfull = (transaction_state : any) => { return eq(transaction_state, 'SUCCESSFULL') };
+
+	const successfull_in_range = (transaction : any) => {
+		return and( date_in_range(transaction.date), transaction_successfull(transaction.state) );
+	};
 
 	result.in = (
 		await db
 		.select({ amount: deposits.amount })
 		.from(deposits)
-		.where(and(is_user_deposit(user_id), date_in_range(deposits.date)))
+		.where(and(is_user_deposit(user_id), successfull_in_range(deposits)))
 		.unionAll(
 			db
 			.select({ amount: sendings.amount })
 			.from(sendings)
-			.where(and(eq(sendings.to, user_id), date_in_range(sendings.date))),
+			.where(and(eq(sendings.to, user_id), successfull_in_range(sendings))),
 		) as { amount: number }[]
 	).reduce((sum, row) => sum + Number(row.amount), 0);
 
@@ -383,12 +391,12 @@ export const get_money_io = async(user_id : number, time_frame : 'monthly' | 'da
 		await db
 		.select({ amount: withdrawls.amount })
 		.from(withdrawls)
-		.where(and(is_user_withdrawl(user_id), date_in_range(withdrawls.date)))
+		.where(and(is_user_withdrawl(user_id), successfull_in_range(withdrawls)))
 		.unionAll(
 			db
 			.select({ amount: sendings.amount })
 			.from(sendings)
-			.where(and(eq(sendings.from, user_id), date_in_range(sendings.date))),
+			.where(and(eq(sendings.from, user_id), successfull_in_range(sendings))),
 		) as { amount: number }[]
 	).reduce((sum, row) => sum + Number(row.amount), 0);
 

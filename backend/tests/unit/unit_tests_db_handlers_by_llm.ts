@@ -194,7 +194,7 @@ const tests: TestCase[] = [
 		},
 	},
 	{
-		name: 'get_action_history_of_type1 (withdrawl)',
+		name: 'get_action_history_of_type1',
 		run: async () => {
 			await createUser('joe', 'joe');
 			await createAccount(1, 999);
@@ -226,7 +226,7 @@ const tests: TestCase[] = [
 		},
 	},
 	{
-		name: 'get_action_history_of_type2 (deposit)',
+		name: 'get_action_history_of_type2',
 		run: async () => {
 			await createUser('joe', 'joe');
 			await createAccount(1, 999);
@@ -258,7 +258,7 @@ const tests: TestCase[] = [
 		},
 	},
 	{
-		name: 'get_action_history_of_type3 (sending)',
+		name: 'get_action_history_of_type3',
 		run: async () => {
 			await createUser('joe', 'joe');
 			await createAccount(1, 999);
@@ -418,6 +418,89 @@ const tests: TestCase[] = [
 				const d = (r.value as any).date as Date;
 				assert.equal(d.getUTCFullYear(), 1970);
 			}
+		},
+	},
+	{
+		name: 'get_operation_success_statistics',
+		run: async () => {
+			await createUser('joe', 'joe');
+			await createAccount(1, 999);
+			await createAccount(1, 888);
+
+			await db.insert(withdrawls).values([
+				{ account: 1, amount: 1, state: 'SUCCESSFULL' },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL' },
+				{ account: 1, amount: 1, state: 'FAILED' },
+				{ account: 1, amount: 1, state: 'FAILED' },
+			]);
+
+			await db.insert(deposits).values([
+				{ account: 1, amount: 1, state: 'SUCCESSFULL' },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL' },
+				{ account: 1, amount: 1, state: 'FAILED' },
+				{ account: 1, amount: 1, state: 'FAILED' },
+			]);
+
+			await db.insert(sendings).values([
+				{ from: 1, to: 2, amount: 1, state: 'SUCCESSFULL' },
+				{ from: 1, to: 2, amount: 1, state: 'SUCCESSFULL' },
+				{ from: 1, to: 2, amount: 1, state: 'SUCCESSFULL' },
+				{ from: 1, to: 2, amount: 1, state: 'SUCCESSFULL' },
+			]);
+
+			const result = await dbh.get_operation_success_statistics(1);
+			assert.equal(Array.isArray(result.withdrawl), true);
+			assert.equal(Array.isArray(result.sending), true);
+			assert.equal(Array.isArray(result.deposit), true);
+			assert.equal(result.withdrawl.length, 2);
+			assert.equal(result.sending.length, 2);
+			assert.equal(result.deposit.length, 2);
+			assert.deepEqual(result.withdrawl, [2, 2]);
+			assert.deepEqual(result.sending, [4, 0]);
+			assert.deepEqual(result.deposit, [2, 2]);
+		},
+	},
+	{
+		name: 'get_money_io',
+		run: async () => {
+			await createUser('joe', 'joe');
+			await createUser('jane', 'jane');
+			await createAccount(1, 0, 'joes account');
+			await createAccount(2, 0, 'janes account');
+
+			const now = Date.now();
+			const oneDay = new Date(now - 24 * 60 * 60 * 1000);
+			const oneWeek = new Date(now - 7 * 24 * 60 * 60 * 1000);
+			const oneMonth = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+			await db.insert(withdrawls).values([
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneMonth },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneWeek },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneDay },
+				{ account: 1, amount: 1, state: 'FAILED', date: oneDay },
+			]);
+
+			await db.insert(deposits).values([
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneMonth },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneWeek },
+				{ account: 1, amount: 1, state: 'SUCCESSFULL', date: oneDay },
+				{ account: 1, amount: 1, state: 'FAILED', date: oneDay },
+			]);
+
+			await db.insert(sendings).values([
+				{ from: 2, to: 1, amount: 1, state: 'SUCCESSFULL', date: oneMonth },
+				{ from: 2, to: 1, amount: 1, state: 'SUCCESSFULL', date: oneWeek },
+				{ from: 2, to: 1, amount: 1, state: 'SUCCESSFULL', date: oneDay },
+				{ from: 2, to: 1, amount: 1, state: 'FAILED', date: oneDay },
+			]);
+
+			const daily = await dbh.get_money_io(1, 'daily');
+			const weekly = await dbh.get_money_io(1, 'weekly');
+			const monthly = await dbh.get_money_io(1, 'monthly');
+
+			assert.deepEqual(daily, { in: 2, out: 1 });
+			assert.deepEqual(weekly, { in: 4, out: 2 });
+			assert.deepEqual(monthly, { in: 6, out: 3 });
 		},
 	},
 ];

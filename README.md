@@ -92,5 +92,4 @@ read and execute on the instructions listed in the file `~/home/projects/yui-ode
 # İleride İmplemente Edilecekler
 + Concurrency control
 + Entegrasyon testleri
-+ Eksik özellik implementasyonları
 + Stres testleri
