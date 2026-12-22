@@ -1,3 +1,6 @@
+> TESTS FAILING, RUN AND SEE
+> OPENCODE GOT A CHAT OPEN, IF IT DOES NOT SHOW WHAT WAS THE PROBLEM, ASK 'WHAT WAS THE LAST QUESTION I HAVE ASKED YOU AND YOUR ANSWER', SHOULD WORK
+
 # Mimari Seçimler
 
 + PostgreSQL
@@ -86,7 +89,7 @@ Unit testler tamamen bir LLM tarafından oluşturulmuştur. Test caseler `backen
 
 + Agent'a verilen prompt
 ```text
-read and execute on the instructions listed in the file `~/home/projects/yui-odev-efe-n8h63t/backend/tests/unit/test_case_formation_for_llms.md`
+read and execute on the instructions listed in the file `backend/tests/unit/test_case_formation_for_llms.md`
 ```
 
 # İleride İmplemente Edilecekler

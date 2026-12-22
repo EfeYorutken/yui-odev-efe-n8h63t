@@ -903,7 +903,7 @@
         + TEST : each field in the returned value should be assingned to a list of numbers with lenght 2
         + TEST : the lists assigned to the fields of the retrun value should have no value other than 2
 
-+ get_money_io
++ get_money_io1
     + setup
         + create an entry in the table 'users' with the following parameters
             + username : joe
@@ -934,12 +934,12 @@
                 + account : 1
                 + amount : 1
                 + state : SUCCESSFULL
-                + date : one day before today
+                + date : 10 minutes before now
             + withdrawl4
                 + account : 1
                 + amount : 1
                 + state : FAILED
-                + date : one day before today
+                + date : 10 minutes before now
 
         + create an entry in the table 'deposits' with the following parameters
             + deposit1
@@ -956,12 +956,12 @@
                 + account : 1
                 + amount : 1
                 + state : SUCCESSFULL
-                + date : one day before today
+                + date : 10 minutes before now
             + deposit4
                 + account : 1
                 + amount : 1
                 + state : FAILED
-                + date : one day before today
+                + date : 10 minutes before now
 
         + create an entry in the table 'sendings' with the following parameters
             + sending1
@@ -981,13 +981,13 @@
                 + to : 1
                 + amount : 1
                 + state : SUCCESSFULL
-                + date : one day before today
+                + date : 10 minutes before now
             + sending4
                 + from : 2
                 + to : 1
                 + amount : 1
                 + state : FAILED
-                + date : one day before today
+                + date : 10 minutes before now
 
     + test execution
         + call the 'get_money_io' function with the following parameters and store the result temporaryly
@@ -1001,22 +1001,25 @@
             + time_frame : weekly
 
     + test
-        + CHECK : for the function call with time_frame : daily
-            //should be 2 because once for deposit and once for sending
-            + the result should have the field 'in' set to 2
-            //becuaes of the withdrawl
-            + the result should have the field 'out' set to 1
+        + test1
+            + CHECK : for the function call with time_frame : daily
+                //should be 2 because once for deposit and once for sending
+                + the result should have the field 'in' set to 2
+                //becuaes of the withdrawl
+                + the result should have the field 'out' set to 1
+        
+        + test2
+            + CHECK : for the function call with time_frame : weekly
+                //2 times because of the daily, 2 because of the weekly
+                + the result should have the field 'in' equal to 4
+                //once from daily, once from weekly
+                + the result should have the field 'out' equal to 2
 
-        + CHECK : for the function call with time_frame : weekly
-            //2 times because of the daily, 2 because of the weekly
-            + the result should have the field 'in' equal to 4
-            //once from daily, once from weekly
-            + the result should have the field 'out' equal to 2
-
-        + CHECK : for the function call with time_frame : monthly
-            //2 times becuase of the daily, 2 times because of the weekly
-            //2 times because of the montly
-            + the result should have the field 'in' equal to 6
-            //1 time because of the daily, 1 time because of the weekly
-            //1 time because of the monthly
-            + the result should have the field 'out' equal to 3
+        + test3
+            + CHECK : for the function call with time_frame : monthly
+                //2 times becuase of the daily, 2 times because of the weekly
+                //2 times because of the montly
+                + the result should have the field 'in' equal to 6
+                //1 time because of the daily, 1 time because of the weekly
+                //1 time because of the monthly
+                + the result should have the field 'out' equal to 3
