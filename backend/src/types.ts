@@ -1,6 +1,7 @@
 export type TransactionState = 'WAITING' | 'SUCCESSFULL' | 'FAILED';
 
 export type TransactionType = 'Deposit' | 'Withdrawl' | 'Sending';
+export type AllTransactionsUnion = Deposit | Withdrawl | Sending;
 
 export class User {
 
@@ -92,4 +93,9 @@ export class Deposit {
 
 	}
 
+};
+
+export type Transaction = {
+	value : AllTransactionsUnion,
+	type : TransactionType
 };
