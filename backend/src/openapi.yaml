@@ -57,21 +57,16 @@ paths:
         '500':
           description: something went wrong in the backend, check the logs
 
-  /get_account_details:
-    post:
-      summary: get information about a specifi account of the current user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - account_id
-              properties:
-                account_id:
-                  type: string
-                  example: '3141'
+  /account_details:
+    get:
+      summary: get information about a specific account of the current user
+      parameters:
+        - name: account_id
+          in: query
+          required: true
+          schema:
+            type: string
+            example: '11'
       responses:
         '200':
           description: account details returned successfully
@@ -115,7 +110,7 @@ paths:
           description: request created successfully
 
   /user_balance:
-    post:
+    get:
       summary: get how much money the current user has across all of their accounts
       requestBody:
         required: false
@@ -126,20 +121,15 @@ paths:
           description: the balance was found successfully
 
   /history_by_balance_change:
-    post:
+    get:
       summary: get all the operations with exactly 'balance' amount
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - delta_balance
-              properties:
-                delta_balance:
-                  type: string
-                  example: '123'
+      parameters:
+        - name: delta_balance
+          in: query
+          required: true
+          schema:
+            type: string
+            example: '11'
       responses:
         '500':
           description: something went wrong in the backend, check the logs
@@ -147,37 +137,15 @@ paths:
           description: the financial actions are returned succesfully
 
   /history_between_dates:
-    post:
+    get:
       summary: get all the operations between the given dates
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - begin
-                - end
-              properties:
-                begin:
-                  type: string
-                  example: '1970-01-01'
-                end:
-                  type: string
-                  example: '1970-01-01'
-      responses:
-        '500':
-          description: something went wrong in the backend, check the logs
-        '200':
-          description: the financial actions are returned succesfully
-
-  /get_action_history_of_type:
-    post:
-      summary: get all the financial operations of the given type belonging to the current user
-      requestBody:
-        required: true
-        content:
-          application/json:
+      parameters:
+        - name: delta_balance
+          in: query
+          required: true
+          schema:
+            type: string
+            example: '1970-01-01'
       responses:
         '500':
           description: something went wrong in the backend, check the logs
@@ -185,20 +153,15 @@ paths:
           description: the financial actions are returned succesfully
 
   /report:
-    post:
+    get:
       summary: get a financial report, either in the form of successfull vs failed transactions or the amoun of money going in and out within a time frame
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - type_of_report
-              properties:
-                 type_of_report
-                  type: string
-                  example: 'statistics/monthly/weekly/daily'
+      parameters:
+        - name: delta_balance
+          in: query
+          required: true
+          schema:
+            type: string
+            example: '1970-01-01'
       responses:
         '500':
           description: something went wrong in the backend, check the logs

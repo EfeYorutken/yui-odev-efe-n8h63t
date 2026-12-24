@@ -147,11 +147,11 @@ app.post('/create_account', async (req : Request, res : Response)=>{
 });
 
 //returns the account object with the given account_id.
-app.post('/get_account_details', async(req : Request, res : Response)=>{
+app.get('/account_details', async(req : Request, res : Response)=>{
 
 	unauthenticated_request(res);
 
-	const account_id = req.body.account_id;
+	const account_id = Number(req.query.account_id);
 
 	broken_payload(req, res, account_id);
 
@@ -179,18 +179,27 @@ app.post('/get_account_details', async(req : Request, res : Response)=>{
 //	+ withdraw
 //	+ deposit
 //	+ send
-app.post('/get_action_history_of_type', async(req : Request, res : Response)=>{
+app.get('/action_history_of_type', async(req : Request, res : Response)=>{
 
-	let { transaction_type } = req.body;
+	let transaction_type = req.query.transaction_type as string;
 	broken_payload(req, res, transaction_type);
 	unauthenticated_request(res);
+
+	if(transaction_type == 'undefined'){
+		client_error(res, `user has sent 'transaction_type' which evelated to 'undefined'`);
+	}
+	if(transaction_type.length <= 2){
+		client_error(res, `user has sent 'transaction_type' as ${transaction_type} which has unsufficient length`);
+	}
 
 	//the type TransactionType is a union of strings, the first leter of the variants
 	//is capitalized. rather than changing the type and adjusting the rest of the application
 	//the transaction type parameter is mutated to have its first letter capitalized
-	transaction_type = `${transaction_type.at(0).toUpperCase()}${transaction_type.substring(1).toLowerCase()}`;
+	const first_letter = transaction_type!.at(0)!.toUpperCase();
+	const the_rest = transaction_type.substring(1).toLowerCase();
+	transaction_type = `${first_letter}${the_rest}` as TransactionType;
 
-	await dbh.get_action_history_of_type(user!.id, transaction_type)
+	await dbh.get_action_history_of_type(user!.id, transaction_type as TransactionType)
 	.catch((err : Error)=>{
 		server_error(res, `failed to get action history of type ${transaction_type} => ${err}`)
 	})
@@ -262,7 +271,7 @@ app.post('/handle_money_io', async(req : Request, res : Response)=>{
 });
 
 //returns the cumilative balance of the user across all of their accounts
-app.post('/user_balance', async(_ : Request, res : Response)=>{
+app.get('/user_balance', async(_ : Request, res : Response)=>{
 
 	unauthenticated_request(res);
 
@@ -278,10 +287,16 @@ app.post('/user_balance', async(_ : Request, res : Response)=>{
 
 //of all the transactions in which the user was a participant, returns the ones
 //with the given balance change
-app.post('/history_by_balance_change', async(req : Request, res : Response)=>{
+app.get('/history_by_balance_change', async(req : Request, res : Response)=>{
 
 	unauthenticated_request(res);
-	const delta_balance = req.body.delta_balance;
+	const delta_balance_row = Number(req.query.delta_balance);
+
+	if( !Number.isFinite(delta_balance_row)){
+		client_error(res, `client passed ${delta_balance_row} as delta_balance, which is not numberable`);
+	}
+
+	const delta_balance = Number(delta_balance_row)!;
 
 	await dbh.get_action_history_by_balance_change(user!.id, delta_balance)
 	.catch((err : Error)=>{ server_error(res, `failed to get history by balance change ${err}`) })
@@ -294,11 +309,12 @@ app.post('/history_by_balance_change', async(req : Request, res : Response)=>{
 
 //of all the transactions in which the user was a participant, returns the ones
 //that happened between the begin and end dates
-app.post('/history_between_dates', async(req : Request, res : Response)=>{
+app.get('/history_between_dates', async(req : Request, res : Response)=>{
 
 	unauthenticated_request(res);
 
-	const {begin, end} = req.body;
+	const begin = req.query.begin as string;
+	const end = req.query.end as string;
 
 	broken_payload(req, res, begin, end);
 
@@ -310,11 +326,11 @@ app.post('/history_between_dates', async(req : Request, res : Response)=>{
 
 });
 
-app.post('/report', async(req : Request, res : Response)=> {
+app.get('/report', async(req : Request, res : Response)=> {
 
 	unauthenticated_request(res);
 
-	const { type_of_report } = req.body;
+	const type_of_report  = req.query.type_of_report as string;
 
 	broken_payload(req, res, type_of_report);
 
@@ -325,8 +341,8 @@ app.post('/report', async(req : Request, res : Response)=> {
 		//the result maps from the type of the transaction to an array of [successfull_transactions, failed_transactions]
 		res.status(200).send(JSON.stringify(result));
 	}
-	else if(['monthly', 'weekly', 'daily',].includes(type_of_report)){
-		const results = await dbh.get_money_io(user!.id, type_of_report)
+	else if(['monthly', 'weekly', 'daily',].includes(type_of_report as ('monthly' | 'weekly' | 'daily'))){
+		const results = await dbh.get_money_io(user!.id, type_of_report as ('monthly' | 'weekly' | 'daily'))
 		.catch(err => { server_error(res, `failed to get report of type ${type_of_report} => ${err}`) })
 		.then(x => x);
 		res.status(200).send(JSON.stringify(results));
