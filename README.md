@@ -3,10 +3,10 @@
 
 # Mimari Seçimler
 
-+ PostgreSQL
-    + İlerleyen aşamalarda eşzamanlı süreçlerde verinin korunması için gerekli özellikleri kendiliğinden barındırıyor olması
-+ NodeJS
-    + Geliştiricinin kullanılan dil (TypeScript), geliştirme araçları (npm) ve aracın kendisine olan aşinalığı
+- PostgreSQL
+    - İlerleyen aşamalarda eşzamanlı süreçlerde verinin korunması için gerekli özellikleri kendiliğinden barındırıyor olması
+- NodeJS
+    - Geliştiricinin kullanılan dil (TypeScript), geliştirme araçları (npm) ve aracın kendisine olan aşinalığı
 
 Kullanılan araçların yanı sıra yine geliştiricinin aşinalığından dolayı backend kütüphanesi olarak `express.js`, alternatif `ORM`'ler arasında `PostgreSQL`'e adaptasyonu bakımından uygunluğu sebebiyle `Drizzle` seçilmiştir.
 
@@ -28,50 +28,50 @@ Uygulama Docker üzerinden `/backend/` klasöründe aşağıdaki komut çalışt
 
 > Bütün endpoint'ler POST isteği kabul etmektedir
 
-/create_user
-    + parametreler : username : string, password : string
-    + `users` tablosu içerisinde yeni bir kullanıcı oluşturur; uygulamanın kullanılabilmesi için bu endpoint'e istek atılması zorunludur
+- `/create_user`
+    - parametreler : username : string, password : string
+    - `users` tablosu içerisinde yeni bir kullanıcı oluşturur; uygulamanın kullanılabilmesi için bu endpoint'e istek atılması zorunludur
 
 > Geriye kalan bütün endpoint'ler, uygulamanın çalışması sırasında `create_user` endpoint'ine istek atılmadıysa hata verecektir
 
-/create_account
-    + parametreler : account_name : string (opsiyonel)
-    + `create_user` ile oluşturulan kullanıcıya ait bir hesap oluşturur
-    + Eğer bir `account_name` parametresi verilmiş ise, account kaydının isim kısmını bu değer olarak ayarlar
+- `/create_account`
+    - parametreler : account_name : string (opsiyonel)
+    - `create_user` ile oluşturulan kullanıcıya ait bir hesap oluşturur
+    - Eğer bir `account_name` parametresi verilmiş ise, account kaydının isim kısmını bu değer olarak ayarlar
 
-/get_account_details
-    + parametreler : account_id : number
-    + Kullanıcıya ait `account_id` ID'sine sahip bir hesap olup olmadığını kontrol eder; eğer var ise bu hesabın detaylarını gösterir
+- `/get_account_details`
+    - parametreler : account_id : number
+    - Kullanıcıya ait `account_id` ID'sine sahip bir hesap olup olmadığını kontrol eder; eğer var ise bu hesabın detaylarını gösterir
 
-/handle_money_io
-    + parametreler : amount : number, self_account : number, other_account : number (opsiyonel), io_type : union
-    + Seçilen hesaba para yatırma, hesaptan para çekme ve başka bir hesaba para gönderme işlemleri bu endpoint üzerinden yapılır
-    + Her işlem için `WAITING` statüsünde bir kayıt oluşturur; bu kayıtlar 500 milisaniyede bir toplanır ve işlenir
-        + Söz konusu işlem, yeterli bakiye kontrolüne tabi olan işlemler için para çıkışı gerçekleşecek hesapta o an yeterli bakiye olup olmadığını kontrol eder
-            + Eğer yok ise, kaydın statüsü `FAILED` olarak güncellenir, kayıtlarda başka bir değişiklik yapılmaz
-            + Eğer var ise, kaydın statüsü `SUCCESSFULL` olarak güncellenir; işlem sonucunda para girişi olacak hesabın bakiyesi `amount` miktarında artırılır, para çıkışı olacak hesaptan `amount` miktarında bakiye azaltılır
-    + `io_type` 'withdraw' (para çekme), 'deposit' (para yatırma) ve 'sending' (para gönderme) değerlerini alabilir; endpoint hangi finansal eylemlerin yapılması gerektiğine öncelikle bu parametreye bakarak karar verir
-        + withdraw
-            + `amount` miktarda para çekme işlemi için `withdraw` tablosunda `WAITING` durumunda bir kayıt oluşturur
-            + Verildiyse bile `other_account` parametresini göz ardı eder
-            + Yeterli bakiyenin kontrolüne tabidir
-        + deposit
-            + `amount` miktarda para yatırma işlemi için `deposit` tablosunda `WAITING` durumunda bir kayıt oluşturur
-            + Verildiyse bile `other_account` parametresini göz ardı eder
-        + sending
-            + `amount` miktarda parayı `self_account` hesabından çıkartıp `other_account` hesabına ekler
-            + `amount` miktarda para gönderme işlemi için `sendings` tablosunda `WAITING` durumunda bir kayıt oluşturur
+- `/handle_money_io`
+    - parametreler : amount : number, self_account : number, other_account : number (opsiyonel), io_type : union
+    - Seçilen hesaba para yatırma, hesaptan para çekme ve başka bir hesaba para gönderme işlemleri bu endpoint üzerinden yapılır
+    - Her işlem için `WAITING` statüsünde bir kayıt oluşturur; bu kayıtlar 500 milisaniyede bir toplanır ve işlenir
+        - Söz konusu işlem, yeterli bakiye kontrolüne tabi olan işlemler için para çıkışı gerçekleşecek hesapta o an yeterli bakiye olup olmadığını kontrol eder
+            - Eğer yok ise, kaydın statüsü `FAILED` olarak güncellenir, kayıtlarda başka bir değişiklik yapılmaz
+            - Eğer var ise, kaydın statüsü `SUCCESSFULL` olarak güncellenir; işlem sonucunda para girişi olacak hesabın bakiyesi `amount` miktarında artırılır, para çıkışı olacak hesaptan `amount` miktarında bakiye azaltılır
+    - `io_type` 'withdraw' (para çekme), 'deposit' (para yatırma) ve 'sending' (para gönderme) değerlerini alabilir; endpoint hangi finansal eylemlerin yapılması gerektiğine öncelikle bu parametreye bakarak karar verir
+        - withdraw
+            - `amount` miktarda para çekme işlemi için `withdraw` tablosunda `WAITING` durumunda bir kayıt oluşturur
+            - Verildiyse bile `other_account` parametresini göz ardı eder
+            - Yeterli bakiyenin kontrolüne tabidir
+        - deposit
+            - `amount` miktarda para yatırma işlemi için `deposit` tablosunda `WAITING` durumunda bir kayıt oluşturur
+            - Verildiyse bile `other_account` parametresini göz ardı eder
+        - sending
+            - `amount` miktarda parayı `self_account` hesabından çıkartıp `other_account` hesabına ekler
+            - `amount` miktarda para gönderme işlemi için `sendings` tablosunda `WAITING` durumunda bir kayıt oluşturur
 
-/user_balance
-    + Kullanıcıya ait bütün hesaplarda toplam ne kadar bakiye olduğunu gösterir
+- `/user_balance`
+    - Kullanıcıya ait bütün hesaplarda toplam ne kadar bakiye olduğunu gösterir
 
-/history_by_balance_change
-    + parametreler : delta_balance : number
-    + Kullanıcı adına oluşturulmuş bütün işlemler arasında, kullanılan para miktarı `delta_balance` olan bütün kayıtları döndürür
+- `/history_by_balance_change`
+    - parametreler : delta_balance : number
+    - Kullanıcı adına oluşturulmuş bütün işlemler arasında, kullanılan para miktarı `delta_balance` olan bütün kayıtları döndürür
 
-/history_between_dates
-    + parametreler : begin : string, end : string
-    + Kullanıcı tarafından, `YYYY-MM-DD` formatında verilen başlangıç ve bitiş tarihleri arasında oluşturulan bütün işlem kayıtlarını döndürür
+- `/history_between_dates`
+    - parametreler : begin : string, end : string
+    - Kullanıcı tarafından, `YYYY-MM-DD` formatında verilen başlangıç ve bitiş tarihleri arasında oluşturulan bütün işlem kayıtlarını döndürür
 
 > `/backend/src/openapi.yaml` dosyasında belirtilen parametre tipleri, Swagger'ın API'yi anlamlandırabilmesi içindir
 
@@ -93,6 +93,12 @@ read and execute on the instructions listed in the file `backend/tests/unit/test
 ```
 
 # İleride İmplemente Edilecekler
-+ Concurrency control
-+ Entegrasyon testleri
-+ Stres testleri
+
+> Başvuru sürecinde belirlediğim tarihe kadar uygulamanın tamamlanan bölümü bu
+> branch'tedir. Uygulamanını tam, temiz, optimize ve genel olarak daha kabul 
+> edilebilir versiyonunu `better_version` branch'inde bulabilirsiniz.
+
+- Concurrency control
+- Entegrasyon testleri
+- Eksik özellik implementasyonları
+- Stres testleri
