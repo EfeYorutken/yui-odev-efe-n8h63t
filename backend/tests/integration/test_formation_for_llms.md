@@ -6,3 +6,4 @@
 + under no circumstances modifie the contents of any files apart from the ones listed below
     + `integration_tests_db_handlers_by_llm.ts`
 + ignore the linest that start with the substring //
++ after every test case, delete all the data stored on the database for the test case including but not limited to the tables created

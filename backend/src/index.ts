@@ -51,19 +51,19 @@ const server_error = (res : Response, extra_content : string = '', err_code : nu
 };
 
 const client_error = (res : Response, extra_content : string = '', err_code : number =  400)=>{
-
-	console.error(`[API ERROR (server fault)]${extra_content.length > 0 ? `\n>> ${extra_content}` : ''}`);
+	console.error(`[API ERROR (client fault)]${extra_content.length > 0 ? `\n>> ${extra_content}` : ''}`);
 	res.status(err_code).send('your request look weird, are you sure you did everything right?');
-
 };
 
 //auto-rejects the request if the payload is incorrectly set
 const broken_payload = (req : Request, res : Response, ...payload : any[])=>{
 	if( payload.includes(undefined) ){
 
-		client_error(res, `broken request payload ${req.body}`);
+		client_error(res, `broken request payload ${JSON.stringify(req.query)}`);
+		return true;
 
 	}
+	return false;
 }
 
 //all operations except one, require an actively 'logged in' user. if these operations
@@ -75,7 +75,9 @@ const broken_payload = (req : Request, res : Response, ...payload : any[])=>{
 const unauthenticated_request = (res : Response)=>{
 	if(user == undefined){
 		client_error(res, 'user attempted an unauthorized action', 403);
+		return true;
 	}
+	return false;
 
 };
 
@@ -84,27 +86,27 @@ const unauthenticated_request = (res : Response)=>{
 //by hashing and implementing a session mechanic would have been needed
 app.post('/create_user', async(req : Request, res : Response)=>{
 
-	const username = req.body.username;
-	const password = req.body.password;
+	const username = req.body.username as string | undefined;
+	const password = req.body.password as string | undefined;
 
-	broken_payload(req,res, username, password);
+	if(broken_payload(req,res, username, password)){ return; }
 
-	const user_exists = await dbh.user_exists(username)
+	const user_exists = await dbh.user_exists(username!)
 	.catch((err : Error)=>{
 		server_error(res, `failed to create user ${err}`, 409);
 		return true;//hence do nothing
 	});
 
-	if(user_exists){ client_error(res, `someone tried to re-create user`); }
+	if(user_exists){ client_error(res, `someone tried to re-create user`); return; }
 	else{
 
-		await dbh.create_user(username, password)
+		await dbh.create_user(username!, password!)
 		.catch((err : Error) => {server_error(res, `failed to create the user ${err}`)})
 		.then( uid => {
 			user = {
 				id : uid as number,
-				username : username,
-				password : password
+				username : username!,
+				password : password!
 			};
 			res.status(201).send(`user ${username} created`);
 		} );
@@ -115,11 +117,11 @@ app.post('/create_user', async(req : Request, res : Response)=>{
 
 app.post('/create_account', async (req : Request, res : Response)=>{
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){ return; }
 
-	const account_name = req.body.account_name;
+	const account_name = req.body.account_name as string ?? '';
 
-	broken_payload(req, res, account_name);
+	if(broken_payload(req, res, account_name)){ return; }
 
 	//the user can give a name to an account. in those cases multiple accounts that
 	//belong to the same user with the same name can not be created. multiple accounts
@@ -149,11 +151,11 @@ app.post('/create_account', async (req : Request, res : Response)=>{
 //returns the account object with the given account_id.
 app.get('/account_details', async(req : Request, res : Response)=>{
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){return;}
 
 	const account_id = Number(req.query.account_id);
 
-	broken_payload(req, res, account_id);
+	if(broken_payload(req, res, account_id)){return;}
 
 	//authentication does not mean autherization: the user must own the account
 	//account_on_user checks for that
@@ -182,8 +184,8 @@ app.get('/account_details', async(req : Request, res : Response)=>{
 app.get('/action_history_of_type', async(req : Request, res : Response)=>{
 
 	let transaction_type = req.query.transaction_type as string;
-	broken_payload(req, res, transaction_type);
-	unauthenticated_request(res);
+	if(broken_payload(req, res, transaction_type)){return;}
+	if(unauthenticated_request(res)){return;}
 
 	if(transaction_type == 'undefined'){
 		client_error(res, `user has sent 'transaction_type' which evelated to 'undefined'`);
@@ -213,11 +215,16 @@ app.get('/action_history_of_type', async(req : Request, res : Response)=>{
 //the io_type parameter
 app.post('/handle_money_io', async(req : Request, res : Response)=>{
 
-	const { amount, self_account, other_account, io_type } = req.body;
-	broken_payload(req, res, amount, self_account);
-	unauthenticated_request(res);
+	const {amount, self_account, other_account, io_type} = req.body;
 
-	await dbh.account_exists_on_user_by_id(user!.id, self_account)
+	if(broken_payload(req, res, amount, self_account)){return;}
+	if(unauthenticated_request(res)){return;}
+
+	if(!Number.isFinite(self_account)){
+		client_error(res, `user tried to enter ${self_account} which is not a number`);
+	}
+
+	await dbh.account_exists_on_user_by_id(user!.id, Number(self_account))
 	.catch((err : Error)=>{
 		client_error(res, `failed to detect if user has an acctoun ${err}`);
 	})
@@ -234,25 +241,25 @@ app.post('/handle_money_io', async(req : Request, res : Response)=>{
 				}
 				else{
 
-					await dbh.send_money_to(self_account, other_account, amount);
-					res.status(200).send(`your request to send ${amount} to account ${other_account} has been created`);
+					await dbh.send_money_to(Number(self_account), Number(other_account), Number(amount));
+					res.status(200).send(`your request to send ${Number(amount)} to account ${Number(other_account)} has been created`);
 
 				}
 				break;
 				case 'withdrawl':
 
-					await dbh.withdraw_money_from(self_account, amount)
+					await dbh.withdraw_money_from(Number(self_account), Number(amount))
 				.catch((err : Error)=>{ server_error(res, `failed to withdraw money ${err}`); })
 				.then(() =>{
-					res.status(200).send(`your request to withdraw ${amount} has been created`);
+					res.status(200).send(`your request to withdraw ${Number(amount)} has been created`);
 				})
 					break;
 
 				case 'deposit':
-					await dbh.deposit_money_into(self_account, amount)
+					await dbh.deposit_money_into(Number(self_account), Number(amount))
 				.catch((err : Error)=>{ server_error(res, `failed to deposit money ${err}`); })
 				.then(() =>{
-					res.status(200).send(`your request to deposit ${amount} has been created`);
+					res.status(200).send(`your request to deposit ${Number(amount)} has been created`);
 				})
 					break;
 
@@ -273,7 +280,7 @@ app.post('/handle_money_io', async(req : Request, res : Response)=>{
 //returns the cumilative balance of the user across all of their accounts
 app.get('/user_balance', async(_ : Request, res : Response)=>{
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){return;}
 
 	await dbh.get_user_balance(user!.id)
 	.catch((err : Error)=>{ 
@@ -289,7 +296,7 @@ app.get('/user_balance', async(_ : Request, res : Response)=>{
 //with the given balance change
 app.get('/history_by_balance_change', async(req : Request, res : Response)=>{
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){return}
 	const delta_balance_row = Number(req.query.delta_balance);
 
 	if( !Number.isFinite(delta_balance_row)){
@@ -311,12 +318,12 @@ app.get('/history_by_balance_change', async(req : Request, res : Response)=>{
 //that happened between the begin and end dates
 app.get('/history_between_dates', async(req : Request, res : Response)=>{
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){return;}
 
 	const begin = req.query.begin as string;
 	const end = req.query.end as string;
 
-	broken_payload(req, res, begin, end);
+	if(broken_payload(req, res, begin, end)){return;}
 
 	await dbh.get_action_history_between_date(user!.id, new Date(begin), new Date(end))
 	.catch(err => { server_error(res, `failed to get operations between ${begin} and ${end} due to ${err}`) })
@@ -328,11 +335,11 @@ app.get('/history_between_dates', async(req : Request, res : Response)=>{
 
 app.get('/report', async(req : Request, res : Response)=> {
 
-	unauthenticated_request(res);
+	if(unauthenticated_request(res)){return}
 
 	const type_of_report  = req.query.type_of_report as string;
 
-	broken_payload(req, res, type_of_report);
+	if(broken_payload(req, res, type_of_report)){return;}
 
 	if(type_of_report == 'statistics'){
 		const result = await dbh.get_operation_success_statistics(user!.id)
