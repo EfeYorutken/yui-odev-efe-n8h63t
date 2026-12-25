@@ -89,6 +89,19 @@ Unit testler tamamen bir LLM tarafından oluşturulmuştur. Test caseler `backen
 read and execute on the instructions listed in the file `backend/tests/unit/test_case_formation_for_llms.md`
 ```
 
+## Integration testler
+Unit testler tamamen bir LLM tarafından oluşturulmuştur. Test caseler `backend/tests/unit/integration_tests.md` dosyasında, ingilizce bir şekilde anlatılmaktadır ve Agent'a `backend/tests/integration/test_formation_for_llms.md` dosyasını okuyup içerdiği komutları yerine getirmesi söylenerek oluşturulmuştur.
+
+### Agent ve Prompt
+
++ Agent : Opencode, versiyon 1.18.35
++ LLM : BigPickle, Opencode
+
++ Agent'a verilen prompt
+```text
+read and execute on the instructions listed in the file `backend/tests/integration/test_formation_for_llms.md`
+```
+
 # İleride İmplemente Edilecekler
 
 > Başvuru sürecinde belirlediğim tarihe kadar uygulamanın tamamlanan bölümü bu
